@@ -50,7 +50,7 @@
           {
             id: NOTIF_ID,
             title: title || "Tìm Giá Trị · Câu hỏi hôm nay",
-            body: body || "Dành 1 phút soi chiếu để giữ chuỗi sống đúng giá trị cốt lõi của bạn.",
+            body: body || "Dành 1 phút trả lời câu hỏi hôm nay để giữ chuỗi nhé.",
             schedule: {
               on: { hour: Number(hour), minute: Number(minute) },
               repeats: true,

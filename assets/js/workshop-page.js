@@ -16,7 +16,7 @@
       var note = (document.getElementById("wlNote").value || "").trim();
 
       if (!name || !email) {
-        msg.textContent = "Vui lòng nhập đầy đủ họ tên và email.";
+        msg.textContent = "Bạn điền giúp họ tên và email nhé.";
         return;
       }
 
@@ -24,7 +24,7 @@
       var url = (cfg.supabaseUrl || "").replace(/\/+$/, "");
       var key = cfg.supabaseAnonKey || "";
       if (!url || !key) {
-        msg.textContent = "Hệ thống chưa cấu hình máy chủ. Vui lòng liên hệ trực tiếp qua email quản trị.";
+        msg.textContent = "Trang chưa kết nối máy chủ. Bạn liên hệ thẳng qua email quản trị nhé.";
         return;
       }
 
@@ -46,14 +46,14 @@
           p_note: note
         })
       }).then(function (res) {
-        if (!res.ok) throw new Error("Không gửi được yêu cầu. Vui lòng kiểm tra lại email.");
+        if (!res.ok) throw new Error("Chưa gửi được. Bạn kiểm tra lại email nhé.");
         form.reset();
-        msg.textContent = "Đã nhận yêu cầu của bạn! Chúng tôi sẽ phản hồi qua email " + email + " trong vòng 24 giờ.";
+        msg.textContent = "Đã nhận! Chúng tôi sẽ trả lời qua email " + email + " trong vòng 24 giờ.";
         if (window.TGTAnalytics) {
           window.TGTAnalytics.track("workshop_lead_submit", null, { teamSize: size });
         }
       }).catch(function (err) {
-        msg.textContent = (err && err.message) ? err.message : "Có lỗi xảy ra, vui lòng thử lại.";
+        msg.textContent = (err && err.message) ? err.message : "Có lỗi, bạn thử lại nhé.";
       }).finally(function () {
         btn.disabled = false;
       });

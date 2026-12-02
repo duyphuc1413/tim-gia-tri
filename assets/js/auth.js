@@ -138,7 +138,7 @@
 
   function requireClient() {
     if (!client) {
-      return Promise.reject(new Error("Hệ thống tài khoản chưa được kết nối với máy chủ Supabase."));
+      return Promise.reject(new Error("Phần tài khoản chưa kết nối với máy chủ Supabase."));
     }
     return Promise.resolve(client);
   }
@@ -223,7 +223,7 @@
   function verifyPhoneOtp(phoneInput, token) {
     var phone = Billing ? Billing.normalizeVnPhoneClient(phoneInput) : null;
     if (!phone) {
-      return Promise.reject(new Error("Số điện thoại không hợp lệ."));
+      return Promise.reject(new Error("Số điện thoại không đúng."));
     }
     return requireClient().then(function (sb) {
       return sb.auth.verifyOtp({
@@ -276,7 +276,7 @@
           body: JSON.stringify(body || {})
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (data) {
-            if (!r.ok) throw new Error(data.error || "Có lỗi xảy ra từ máy chủ.");
+            if (!r.ok) throw new Error(data.error || "Máy chủ báo lỗi, bạn thử lại nhé.");
             return data;
           });
         });

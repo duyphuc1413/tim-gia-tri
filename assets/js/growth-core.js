@@ -158,7 +158,7 @@
       if (related.length && !coveredByB) {
         tensions.push(
           nameA + " đặc biệt không chịu nổi “" + anti + "” (gắn với " + related.slice(0, 2).join(" / ") +
-          "), nhưng nhóm giá trị này chưa nằm trong Top 5 của " + nameB + " — nên thống nhất rõ ranh giới này."
+          "), nhưng nhóm giá trị này chưa có trong Top 5 của " + nameB + ". Hai người nên thống nhất rõ ranh giới này."
         );
       }
     });
@@ -168,22 +168,22 @@
       if (related.length && !coveredByA) {
         tensions.push(
           nameB + " đặc biệt không chịu nổi “" + anti + "” (gắn với " + related.slice(0, 2).join(" / ") +
-          "), nhưng nhóm giá trị này chưa nằm trong Top 5 của " + nameA + " — nên trao đổi trước khi hợp tác sâu."
+          "), nhưng nhóm giá trị này chưa có trong Top 5 của " + nameA + ". Nên nói chuyện rõ trước khi gắn bó sâu hơn."
         );
       }
     });
     if (aRank[0] && bRank[0] && aRank[0] !== bRank[0]) {
       tensions.unshift(
-        "Ưu tiên số 1 khác nhau: " + nameA + " đặt “" + aRank[0] + "” lên đầu, còn " + nameB + " đặt “" + bRank[0] + "” lên đầu. Khi quyết định gấp, mỗi người sẽ kéo về hướng ưu tiên số 1 của mình."
+        "Ưu tiên số 1 khác nhau: " + nameA + " đặt “" + aRank[0] + "” lên đầu, còn " + nameB + " đặt “" + bRank[0] + "” lên đầu. Lúc phải quyết gấp, mỗi người sẽ kéo về phía ưu tiên số 1 của mình."
       );
     }
 
     var prompts = [
       shared.length
-        ? "Cả hai cùng coi trọng “" + shared[0].value + "” — nhưng định nghĩa của mỗi người về từ này có thật sự giống nhau không?"
-        : "Top 5 của hai người khá bổ trợ nhau — đâu là điểm mạnh khi kết hợp “" + (aRank[0] || "giá trị của A") + "” và “" + (bRank[0] || "giá trị của bạn") + "”?",
-      "Khi xảy ra bất đồng giữa “" + (aRank[0] || "ưu tiên A") + "” của " + nameA + " và “" + (bRank[0] || "ưu tiên B") + "” của " + nameB + ", nguyên tắc chung nào giúp cả hai không thấy bị chà đạp?",
-      "Một hành động nhỏ trong tuần này mà mỗi người có thể làm để tôn trọng giá trị số 1 của đối phương là gì?"
+        ? "Cả hai cùng coi trọng “" + shared[0].value + "”. Nhưng hai người hiểu từ này có giống nhau không?"
+        : "Top 5 của hai người bù cho nhau khá nhiều. Ghép “" + (aRank[0] || "giá trị của A") + "” với “" + (bRank[0] || "giá trị của bạn") + "” thì mạnh ở chỗ nào?",
+      "Khi “" + (aRank[0] || "ưu tiên A") + "” của " + nameA + " và “" + (bRank[0] || "ưu tiên B") + "” của " + nameB + " va nhau, nguyên tắc chung nào giúp cả hai không thấy mình bị lấn át?",
+      "Tuần này, mỗi người có thể làm một việc nhỏ gì để tôn trọng giá trị số 1 của người kia?"
     ];
 
     return {

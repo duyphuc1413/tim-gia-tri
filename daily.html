@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Câu hỏi mỗi ngày &amp; Lịch nhắc — Tìm Giá Trị</title>
-  <meta name="description" content="Bộ 30 câu hỏi soi chiếu 1 phút mỗi ngày cá nhân hóa theo Top 5 giá trị cốt lõi, theo dõi chuỗi ngày liên tiếp và cài lịch nhắc hằng ngày." />
+  <title>Câu hỏi mỗi ngày &amp; Lịch nhắc · Tìm Giá Trị</title>
+  <meta name="description" content="30 câu hỏi, mỗi ngày một câu, trả lời trong 1 phút, đặt theo Top 5 giá trị cốt lõi của bạn. Có đếm chuỗi ngày liên tiếp và lịch nhắc hằng ngày." />
   <meta name="theme-color" content="#A93226" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
@@ -18,7 +18,7 @@
   <div class="nav-inner">
     <a class="brand" href="index.html">Tìm Giá Trị</a>
     <div class="nav-links">
-      <a href="index.html#hanh-trinh">Workbook 7 bước</a>
+      <a href="index.html#hanh-trinh">Bài tự làm 7 bước</a>
       <a href="compare.html">So sánh 2 người</a>
       <a href="account.html">Tài khoản &amp; Pro</a>
     </div>
@@ -27,9 +27,9 @@
 
 <main class="wrap subpage-main">
   <header class="subpage-head">
-    <p class="sec-tag">Thói quen 1 phút · Chu kỳ 30 câu hỏi cá nhân hóa</p>
+    <p class="sec-tag">Thói quen 1 phút · 30 câu hỏi theo giá trị của bạn</p>
     <h1>Câu hỏi mỗi ngày</h1>
-    <p class="lede">Bảng giá trị chỉ có sức mạnh khi đi vào từng quyết định nhỏ hằng ngày. Trả lời 1 câu hỏi mỗi tối (hoặc mỗi sáng) để giữ la bàn của bạn luôn sáng.</p>
+    <p class="lede">Bảng giá trị chỉ có ích khi nó đi vào những quyết định nhỏ mỗi ngày. Mỗi tối (hoặc mỗi sáng) trả lời một câu, để khỏi quên mình đang coi trọng điều gì.</p>
   </header>
 
   <!-- Chuỗi ngày liên tiếp (Streak) -->
@@ -41,7 +41,7 @@
       </div>
       <div>
         <span class="streak-num" id="streakLongest">0</span>
-        <span class="streak-lbl">kỷ lục cao nhất</span>
+        <span class="streak-lbl">chuỗi dài nhất</span>
       </div>
       <div>
         <span class="streak-num" id="streakTotal">0</span>
@@ -64,12 +64,12 @@
 
     <form id="dailyForm" class="account-form">
       <div class="field">
-        <label for="dailyAnswer">Câu trả lời 1 phút của bạn hôm nay</label>
-        <textarea id="dailyAnswer" rows="3" maxlength="800" required placeholder="Viết 1–3 câu trung thực với chính mình…"></textarea>
+        <label for="dailyAnswer">Câu trả lời của bạn hôm nay (1 phút)</label>
+        <textarea id="dailyAnswer" rows="3" maxlength="800" required placeholder="Viết 1–3 câu, thật lòng với mình…"></textarea>
       </div>
 
       <div class="daily-rating-row">
-        <span>Mức độ sống đúng giá trị hôm nay:</span>
+        <span>Hôm nay bạn sống đúng giá trị tới đâu:</span>
         <div id="dailyRatingPills" class="checkin-pills" role="radiogroup" aria-label="Điểm sống đúng giá trị hôm nay"></div>
       </div>
 
@@ -85,12 +85,12 @@
   <section class="panel daily-reminder-card">
     <p class="sec-tag">Lịch nhắc hằng ngày · Miễn phí</p>
     <h3>Đặt giờ nhắc cố định để không quên</h3>
-    <p class="intro">Chọn khung giờ bạn rảnh nhất (thường là 07:30 sáng trước khi làm việc hoặc 20:30 tối trước khi ngủ). Trên điện thoại, bạn có thể thêm vào <strong>Lịch iPhone / Google Calendar (.ics)</strong> hoặc bật thông báo trực tiếp nếu đang dùng App iOS / Android.</p>
+    <p class="intro">Chọn giờ bạn rảnh nhất, ví dụ 07:30 trước giờ làm hoặc 20:30 trước khi ngủ. Trên điện thoại, bạn thêm được vào <strong>Lịch iPhone / Google Calendar (.ics)</strong>, hoặc bật thông báo nếu đang dùng ứng dụng iOS / Android.</p>
 
     <div class="daily-time-presets">
       <button type="button" class="btn btn-ghost btn-small" data-preset-time="07:30">07:30 Sáng</button>
       <button type="button" class="btn btn-ghost btn-small" data-preset-time="12:30">12:30 Trưa</button>
-      <button type="button" class="btn btn-ghost btn-small" data-preset-time="20:30">20:30 Tối (Khuyên dùng)</button>
+      <button type="button" class="btn btn-ghost btn-small" data-preset-time="20:30">20:30 Tối (nên chọn)</button>
       <label class="daily-time-custom">
         <span>Giờ khác:</span>
         <input id="reminderTimeInput" type="time" value="20:30" />
@@ -99,16 +99,16 @@
 
     <div class="growth-share-actions" style="margin-top:12px">
       <button type="button" class="btn btn-primary btn-small" id="downloadDailyIcsBtn">Tải lịch nhắc hằng ngày (.ics)</button>
-      <button type="button" class="btn btn-ghost btn-small" id="enableNativeNotifBtn">Bật thông báo trực tiếp (App iOS/Android)</button>
+      <button type="button" class="btn btn-ghost btn-small" id="enableNativeNotifBtn">Bật thông báo trên máy (ứng dụng iOS/Android)</button>
     </div>
     <p id="reminderMsg" class="account-msg" role="status" aria-live="polite"></p>
   </section>
 
   <!-- Nhật ký gần đây -->
   <section class="panel">
-    <h3>Nhật ký soi chiếu gần đây</h3>
+    <h3>Nhật ký gần đây</h3>
     <div id="dailyHistoryList" class="daily-history-list">
-      <p class="empty-note">Chưa có bản ghi nào. Hãy bắt đầu ngày đầu tiên của bạn hôm nay!</p>
+      <p class="empty-note">Chưa ghi ngày nào. Bắt đầu từ hôm nay nhé!</p>
     </div>
   </section>
 </main>
@@ -116,7 +116,7 @@
 <footer>
   <div class="wrap">
     <p class="footer-links">
-      <a href="index.html">Workbook 7 bước</a> ·
+      <a href="index.html">Bài tự làm 7 bước</a> ·
       <a href="compare.html">So sánh 2 người</a> ·
       <a href="workshop.html">Gói Workshop &amp; Team</a> ·
       <a href="account.html">Tài khoản &amp; Pro</a>

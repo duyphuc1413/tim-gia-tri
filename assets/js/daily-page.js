@@ -94,7 +94,7 @@
       });
     } else {
       topBar.appendChild(el("span", { className: "daily-top-lbl" },
-        "Mẹo: Hoàn thành 7 bước workbook để câu hỏi tự cá nhân hóa theo đúng Top 5 giá trị của bạn."));
+        "Mẹo: làm xong bài 7 bước thì câu hỏi sẽ tự đổi theo đúng Top 5 giá trị của bạn."));
     }
 
     // Nếu hôm nay đã ghi, điền sẵn vào form để có thể xem/sửa
@@ -124,7 +124,7 @@
     var hist = $("dailyHistoryList");
     hist.textContent = "";
     if (!logs.length) {
-      hist.appendChild(el("p", { className: "empty-note" }, "Chưa có bản ghi nào. Hãy viết 1–2 dòng đầu tiên cho hôm nay!"));
+      hist.appendChild(el("p", { className: "empty-note" }, "Chưa ghi ngày nào. Viết 1–2 dòng cho hôm nay nhé!"));
       return;
     }
     logs.slice(0, 14).forEach(function (item) {
@@ -159,7 +159,7 @@
       e.preventDefault();
       var answer = ($("dailyAnswer").value || "").trim();
       if (!answer) {
-        $("dailyMsg").textContent = "Hãy viết ít nhất 1 câu ngắn trước khi lưu.";
+        $("dailyMsg").textContent = "Viết ít nhất 1 câu ngắn rồi hãy lưu.";
         return;
       }
       var profile = loadWorkbookProfile();
@@ -177,7 +177,7 @@
         score: selectedScore
       });
       saveDailyLogs(logs);
-      $("dailyMsg").textContent = "Đã lưu nhật ký hôm nay! Hẹn gặp lại bạn vào ngày mai để giữ chuỗi.";
+      $("dailyMsg").textContent = "Đã lưu! Mai quay lại để giữ chuỗi nhé.";
       render();
     });
 
@@ -214,7 +214,7 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      $("reminderMsg").textContent = "Đã tải file lịch nhắc hằng ngày lúc " + $("reminderTimeInput").value + ". Mở file này để thêm vào Lịch iPhone hoặc Google Calendar.";
+      $("reminderMsg").textContent = "Đã tải file lịch nhắc lúc " + $("reminderTimeInput").value + " mỗi ngày. Mở file để thêm vào Lịch iPhone hoặc Google Calendar.";
     });
 
     $("enableNativeNotifBtn").addEventListener("click", function () {
@@ -224,12 +224,12 @@
       var Native = window.TGTNativeReminders;
       if (Native && Native.isNative()) {
         Native.scheduleNativeDaily(hour, minute).then(function () {
-          $("reminderMsg").textContent = "Đã bật thông báo hằng ngày trên thiết bị lúc " + $("reminderTimeInput").value + "!";
+          $("reminderMsg").textContent = "Đã bật thông báo lúc " + $("reminderTimeInput").value + " mỗi ngày trên máy này.";
         }).catch(function (err) {
-          $("reminderMsg").textContent = (err && err.message) || "Không thể đặt thông báo thiết bị.";
+          $("reminderMsg").textContent = (err && err.message) || "Chưa đặt được thông báo trên máy.";
         });
       } else {
-        $("reminderMsg").textContent = "Bạn đang dùng trình duyệt web — hãy bấm “Tải lịch nhắc hằng ngày (.ics)” ở bên trái để iPhone / Android nhắc ổn định mỗi ngày, hoặc cài ứng dụng di động.";
+        $("reminderMsg").textContent = "Bạn đang dùng trình duyệt web. Bấm “Tải lịch nhắc hằng ngày (.ics)” ở bên trái để iPhone / Android nhắc đều mỗi ngày, hoặc cài ứng dụng trên điện thoại.";
       }
     });
 

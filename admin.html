@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="robots" content="noindex, nofollow" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23a93226'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
-<title>Quản trị — Tìm Giá Trị</title>
+<title>Quản trị · Tìm Giá Trị</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
   <div class="panel admin-gate-card">
     <p class="sec-tag">Khu vực quản trị · Tìm Giá Trị</p>
     <h1 id="gateTitle">Đang kiểm tra quyền truy cập…</h1>
-    <p id="gateDesc" class="intro">Vui lòng đợi trong giây lát.</p>
+    <p id="gateDesc" class="intro">Chờ một chút nhé.</p>
     <div id="gateSqlHint" class="admin-code-box" hidden>
       <p>Nếu bạn là chủ hệ thống, chạy câu lệnh sau trong <strong>Supabase SQL Editor</strong> (sau khi đã chạy <code>0002_admin.sql</code>) rồi tải lại trang:</p>
       <pre><code id="gateSqlCode">update public.profiles set role = 'admin' where email = 'email-cua-ban@example.com';</code></pre>
@@ -201,7 +201,7 @@
 
     <!-- 4. NHẬT KÝ QUẢN TRỊ -->
     <section class="admin-section" data-panel="audit" hidden>
-      <p class="admin-sub toolbar-meta">Mọi thao tác cộng ngày Pro, thu hồi Pro hoặc duyệt đơn thủ công đều được ghi nhận vĩnh viễn tại đây.</p>
+      <p class="admin-sub toolbar-meta">Mọi lần cộng ngày Pro, thu hồi Pro hay duyệt đơn thủ công đều được ghi lại vĩnh viễn ở đây.</p>
       <div class="table-wrap panel">
         <table class="admin-table">
           <thead>

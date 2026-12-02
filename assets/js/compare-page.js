@@ -62,10 +62,10 @@
       inv.appendChild(el("p", { className: "sec-tag" }, "Lời mời so sánh từ " + (partner.name || "một người bạn")));
       inv.appendChild(el("h2", null, (partner.name || "Người gửi") + " đã gửi Bản đồ giá trị để so sánh với bạn"));
       inv.appendChild(el("p", { className: "intro" },
-        "Để kết quả trung thực và không bị ảnh hưởng trước, Top 5 giá trị của " + (partner.name || "đối phương") +
-        " đang được giữ kín. Hãy dành 10 phút hoàn thành 7 bước tự khám phá — ngay khi xong, hệ thống sẽ tự mở Bản đồ giao thoa giữa hai người."));
+        "Để bạn không bị ảnh hưởng khi tự làm, Top 5 giá trị của " + (partner.name || "người kia") +
+        " đang được giấu. Bạn dành khoảng 10 phút làm 7 bước, xong là trang tự mở Bản đồ giao thoa của hai người."));
       inv.appendChild(el("a", { className: "btn btn-primary", href: "index.html#hanh-trinh" },
-        "Bắt đầu hành trình 7 bước (Miễn phí) →"));
+        "Làm bài 7 bước (miễn phí) →"));
       root.appendChild(inv);
       return;
     }
@@ -75,9 +75,9 @@
       var box = el("div", { className: "panel compare-invite-card" });
       if (mine) {
         box.appendChild(el("p", { className: "sec-tag" }, "Bạn đã có Top 5 giá trị"));
-        box.appendChild(el("h2", null, "Tạo link mời người thương, bạn thân hoặc co-founder"));
+        box.appendChild(el("h2", null, "Tạo link mời người thương, bạn thân hoặc đồng sáng lập"));
         box.appendChild(el("p", { className: "intro" },
-          "Top 5 hiện tại của bạn: " + mine.ranking.join(" · ") + ". Nhập tên ngắn rồi bấm sao chép link mời bên dưới để gửi cho người kia."));
+          "Top 5 hiện tại của bạn: " + mine.ranking.join(" · ") + ". Nhập tên ngắn, bấm sao chép link mời rồi gửi cho người kia."));
 
         var form = el("div", { className: "account-form inline-form" });
         var nameInp = el("input", { type: "text", maxlength: "40", placeholder: "Tên của bạn (ví dụ: Minh)" });
@@ -109,10 +109,10 @@
         box.appendChild(msg);
       } else {
         box.appendChild(el("p", { className: "sec-tag" }, "Bắt đầu so sánh"));
-        box.appendChild(el("h2", null, "Hãy hoàn thành Bản đồ giá trị của bạn trước"));
+        box.appendChild(el("h2", null, "Làm xong Bản đồ giá trị của bạn trước đã"));
         box.appendChild(el("p", { className: "intro" },
-          "Chỉ mất khoảng 10 phút với 7 bước hoàn toàn miễn phí và không cần tạo tài khoản. Sau đó bạn có thể tạo link mời bất kỳ ai so sánh."));
-        box.appendChild(el("a", { className: "btn btn-primary", href: "index.html#hanh-trinh" }, "Bắt đầu hành trình 7 bước →"));
+          "Khoảng 10 phút cho 7 bước, miễn phí, không cần tạo tài khoản. Xong rồi bạn mời ai so sánh cũng được."));
+        box.appendChild(el("a", { className: "btn btn-primary", href: "index.html#hanh-trinh" }, "Làm bài 7 bước →"));
       }
       root.appendChild(box);
       return;
@@ -131,20 +131,20 @@
     hero.appendChild(el("div", { className: "compare-score-num" }, res.alignmentScore + "%"));
     hero.appendChild(el("h2", null,
       res.alignmentScore >= 65
-        ? "Độ đồng điệu giá trị cao — nền tảng chung rất rõ"
+        ? "Giá trị khá giống nhau, nền chung rất rõ"
         : res.alignmentScore >= 35
-          ? "Vừa có điểm chung vừa có vùng bổ trợ thú vị"
-          : "Hai hệ giá trị bổ trợ mạnh — cần tôn trọng ưu tiên khác nhau"
+          ? "Có điểm chung, cũng có chỗ bù cho nhau"
+          : "Hai người ưu tiên khá khác nhau, cần tôn trọng chỗ khác đó"
     ));
     hero.appendChild(el("p", { className: "intro" },
-      "Chỉ số này đo mức độ trùng khớp có trọng số thứ hạng trong Top 5 và ranh giới đỏ của hai người. Khác nhau không có nghĩa là không hợp — quan trọng là gọi tên được sự khác biệt."));
+      "Con số này đo độ trùng giữa Top 5 (có tính thứ hạng) và ranh giới đỏ của hai người. Khác nhau chưa chắc là không hợp. Quan trọng là gọi tên được chỗ khác nhau."));
     root.appendChild(hero);
 
     // 3 cột: Điểm chung / Chỉ có ở A / Chỉ có ở Bạn
     var grid = el("div", { className: "compare-grid" });
 
     var sharedCard = el("div", { className: "panel compare-col shared" });
-    sharedCard.appendChild(el("h3", null, "Giá trị đồng điệu (" + res.shared.length + ")"));
+    sharedCard.appendChild(el("h3", null, "Giá trị chung (" + res.shared.length + ")"));
     if (res.shared.length) {
       var ulS = el("ul", { className: "compare-list" });
       res.shared.forEach(function (s) {
@@ -152,7 +152,7 @@
       });
       sharedCard.appendChild(ulS);
     } else {
-      sharedCard.appendChild(el("p", { className: "empty-note" }, "Không trùng từ khóa trực tiếp trong Top 5 — hai bạn nhìn đời qua hai lăng kính bổ trợ."));
+      sharedCard.appendChild(el("p", { className: "empty-note" }, "Top 5 của hai người không trùng từ nào. Mỗi người nhìn đời một kiểu, và có thể bù cho nhau."));
     }
     grid.appendChild(sharedCard);
 
@@ -164,7 +164,7 @@
     grid.appendChild(aCard);
 
     var bCard = el("div", { className: "panel compare-col" });
-    bCard.appendChild(el("h3", null, "Ưu tiên riêng của Bạn"));
+    bCard.appendChild(el("h3", null, "Ưu tiên riêng của bạn"));
     var ulB = el("ul", { className: "compare-list" });
     res.onlyB.forEach(function (x) { ulB.appendChild(el("li", null, "#" + x.rank + " " + x.value)); });
     bCard.appendChild(ulB);
@@ -186,7 +186,7 @@
     // 3 câu hỏi đối thoại cho 2 người
     var promptBox = el("div", { className: "panel compare-prompts" });
     promptBox.appendChild(el("p", { className: "sec-tag" }, "Gợi ý đối thoại 15 phút"));
-    promptBox.appendChild(el("h3", null, "3 câu hỏi đáng ngồi xuống nói cùng nhau"));
+    promptBox.appendChild(el("h3", null, "3 câu hỏi nên ngồi xuống nói với nhau"));
     var olP = el("ol");
     res.prompts.forEach(function (p) { olP.appendChild(el("li", null, p)); });
     promptBox.appendChild(olP);
@@ -195,9 +195,9 @@
     // Upsell nhẹ sang gói Pro / Workshop
     var ctaBox = el("div", { className: "pro-upsell" });
     ctaBox.appendChild(el("p", { className: "sec-tag" }, "Đi sâu hơn"));
-    ctaBox.appendChild(el("h4", null, "Muốn lưu lịch sử qua các năm, nhận luận giải AI hoặc làm cho cả đội ngũ?"));
+    ctaBox.appendChild(el("h4", null, "Muốn lưu lịch sử qua các năm, nhận luận giải AI hoặc làm cho cả nhóm?"));
     var foot = el("div", { className: "pro-upsell-foot" });
-    foot.appendChild(el("a", { className: "btn btn-primary btn-small", href: "account.html" }, "Khám phá Tìm Giá Trị Pro →"));
+    foot.appendChild(el("a", { className: "btn btn-primary btn-small", href: "account.html" }, "Xem Tìm Giá Trị Pro →"));
     foot.appendChild(el("a", { className: "btn btn-ghost btn-small", href: "workshop.html" }, "Gói Workshop / Team →"));
     ctaBox.appendChild(foot);
     root.appendChild(ctaBox);
@@ -213,7 +213,7 @@
         var code = extractEncodedFromHash(inp.value);
         var Growth = window.TimGiaTriGrowth;
         if (!code || !Growth || !Growth.decodeCompareProfile(code)) {
-          if (msg) msg.textContent = "Đường dẫn hoặc mã so sánh không hợp lệ. Vui lòng kiểm tra lại.";
+          if (msg) msg.textContent = "Link hoặc mã so sánh không đúng. Bạn kiểm tra lại nhé.";
           return;
         }
         window.location.hash = "#p=" + encodeURIComponent(code);

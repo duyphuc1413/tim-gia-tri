@@ -142,7 +142,7 @@
 
     var win = window.open("", "_blank");
     if (!win) {
-      window.alert("Trình duyệt đang chặn cửa sổ bật lên (pop-up). Hãy cho phép mở cửa sổ mới để xem bản in PDF.");
+      window.alert("Trình duyệt đang chặn cửa sổ bật lên (pop-up). Bạn cho phép mở cửa sổ mới để xem bản in PDF nhé.");
       return;
     }
 
@@ -158,7 +158,7 @@
     }).join("");
 
     var aiHtml = aiReport
-      ? "<section><h2>Luận giải chuyên sâu cá nhân hóa</h2>" +
+      ? "<section><h2>Luận giải viết riêng cho bạn</h2>" +
         (aiReport.headline ? "<p class='headline'>" + escapeHtml(aiReport.headline) + "</p>" : "") +
         aiReport.sections.map(function (s) {
           return "<div class='card'><h3>" + escapeHtml(s.title) + "</h3><p>" + escapeHtml(s.body) + "</p></div>";
@@ -198,7 +198,7 @@
 
     var html =
       "<!doctype html><html lang='vi'><head><meta charset='utf-8' />" +
-      "<title>Bản đồ giá trị cốt lõi — " + escapeHtml(dateStr) + "</title>" +
+      "<title>Bản đồ giá trị cốt lõi · " + escapeHtml(dateStr) + "</title>" +
       "<style>" +
       "@page{size:A4;margin:18mm 18mm 20mm}" +
       "body{font-family:Georgia,'Times New Roman',serif;color:#1d1b18;line-height:1.65;max-width:740px;margin:0 auto;padding:24px}" +
@@ -220,14 +220,14 @@
       "footer{margin-top:28px;padding-top:12px;border-top:1px solid #ddd6ca;font-size:12px;color:#666;font-style:italic}" +
       "@media print{.print-bar{display:none}body{padding:0}}" +
       "</style></head><body>" +
-      "<div class='print-bar'><span>Chọn <strong>Lưu dưới dạng PDF (Save as PDF)</strong> trong hộp thoại in để tải file A4 đẹp.</span>" +
+      "<div class='print-bar'><span>Chọn <strong>Lưu dưới dạng PDF (Save as PDF)</strong> trong hộp thoại in để lưu file A4.</span>" +
       "<button type='button' onclick='window.print()'>In / Lưu PDF</button></div>" +
       "<header><p class='kicker'>Tìm Giá Trị · Bản báo cáo cá nhân</p>" +
       "<h1>Bản đồ giá trị cốt lõi của tôi</h1>" +
       "<p class='meta'>Ngày lập: " + escapeHtml(dateStr) + "</p></header>" +
       "<section><h2>Thứ tự giá trị cốt lõi</h2>" + rankRows + "</section>" +
       aiHtml + goalsHtml + antiHtml + expHtml +
-      "<footer>Nhắc mình: soi lại sau 24 giờ, hằng tháng và làm lại hằng năm. Đừng hỏi “tôi muốn trở thành người thế nào?” — hãy hỏi “đời tôi đã chứng minh tôi là người thế nào?”.</footer>" +
+      "<footer>Nhắc mình: soi lại sau 24 giờ, hằng tháng và làm lại hằng năm. Đừng hỏi “tôi muốn trở thành người thế nào?”, hãy hỏi “đời tôi đã chứng minh tôi là người thế nào?”.</footer>" +
       "</body></html>";
 
     win.document.open();
@@ -248,19 +248,19 @@
     try { pendingHash = window.sessionStorage.getItem(PENDING_COMPARE_KEY) || ""; } catch (e) {}
     if (pendingHash) {
       var banner = el("div", { className: "compare-return-banner" });
-      banner.appendChild(el("span", null, "Bạn đang có lời mời so sánh giá trị từ một người bạn."));
+      banner.appendChild(el("span", null, "Có người bạn đang mời bạn so sánh giá trị."));
       banner.appendChild(el("a", {
         className: "btn btn-primary btn-small",
         href: "compare.html#p=" + encodeURIComponent(pendingHash)
-      }, "Xem Bản đồ giao thoa ngay →"));
+      }, "Xem Bản đồ giao thoa →"));
       box.appendChild(banner);
     }
 
     var head = el("div", { className: "growth-share-head" });
     head.appendChild(el("p", { className: "sec-tag" }, "Chia sẻ & So sánh · Miễn phí"));
-    head.appendChild(el("h4", null, "Lưu ảnh Bản đồ Giá trị hoặc mời người thương / đồng sáng lập so sánh"));
+    head.appendChild(el("h4", null, "Lưu ảnh Bản đồ giá trị, hoặc mời người thương / đồng sáng lập so sánh"));
     head.appendChild(el("p", null,
-      "Xuất thẻ ảnh thẩm mỹ để đăng Story / Facebook, hoặc tạo đường dẫn so sánh riêng tư (chỉ chứa tên ngắn và Top 5 giá trị, không gửi dữ liệu lên máy chủ)."));
+      "Tải ảnh về để đăng Story / Facebook, hoặc tạo link so sánh riêng (link chỉ chứa tên ngắn và Top 5 giá trị, không gửi gì lên máy chủ)."));
     box.appendChild(head);
 
     var nameRow = el("div", { className: "growth-name-row" });
@@ -323,7 +323,7 @@
 
       if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         navigator.clipboard.writeText(url).then(function () {
-          msg.textContent = "Đã sao chép link mời so sánh! Gửi link này cho người thương, bạn thân hoặc co-founder để xem Bản đồ giao thoa.";
+          msg.textContent = "Đã sao chép link mời! Gửi cho người thương, bạn thân hoặc đồng sáng lập để cùng xem Bản đồ giao thoa.";
         }).catch(function () {
           msg.textContent = "Link so sánh: " + url;
         });
@@ -355,21 +355,21 @@
     var box = el("div", { className: "pro-upsell" });
     var head = el("div", { className: "pro-upsell-head" });
     head.appendChild(el("p", { className: "sec-tag" }, "Mở khóa bản đầy đủ · Tìm Giá Trị Pro"));
-    head.appendChild(el("h4", null, "Báo cáo luận giải chuyên sâu cho “" + top1 + "” & “" + top2 + "” + Công cụ sống đúng giá trị"));
+    head.appendChild(el("h4", null, "Bản luận giải riêng về “" + top1 + "” & “" + top2 + "”, cùng các công cụ giúp sống đúng giá trị"));
     head.appendChild(el("p", null,
-      "Hành trình 7 bước và thẻ ảnh chia sẻ luôn miễn phí. Nâng cấp Pro (hoặc kích hoạt 3 ngày dùng thử miễn phí) để mở khóa bản phân tích sâu viết riêng cho bạn, kế hoạch BE–DO–HAVE, check-in hằng tuần và ma trận ra quyết định."));
+      "Bài 7 bước và ảnh chia sẻ luôn miễn phí. Nâng cấp Pro (hoặc dùng thử miễn phí 3 ngày) để mở bản phân tích viết riêng cho bạn, kế hoạch BE–DO–HAVE, check-in hằng tuần và ma trận quyết định."));
     box.appendChild(head);
 
     // Preview mờ cá nhân hóa từ chính Top 2 của người dùng
     var preview = el("div", { className: "pro-preview-card" });
-    preview.appendChild(el("p", { className: "pro-preview-kicker" }, "XEM TRƯỚC BÁO CÁO CÁ NHÂN HÓA CỦA BẠN"));
-    preview.appendChild(el("p", { className: "pro-preview-headline" }, "Trục định vị: “" + top1 + "” dẫn đường, “" + top2 + "” làm nền"));
+    preview.appendChild(el("p", { className: "pro-preview-kicker" }, "XEM TRƯỚC BÁO CÁO VIẾT RIÊNG CHO BẠN"));
+    preview.appendChild(el("p", { className: "pro-preview-headline" }, "Trục chính: “" + top1 + "” đi đầu, “" + top2 + "” làm nền"));
     var blurGrid = el("div", { className: "pro-preview-blur", "aria-hidden": "true" });
     [
-      "1. Bản sắc cốt lõi từ 6 khoảnh khắc sống của bạn cho thấy cơ chế ra quyết định tiềm ẩn và lý do bạn thấy tràn đầy năng lượng khi…",
-      "2. Điểm căng nội tâm giữa " + top1 + " và " + top2 + ": tình huống cụ thể dễ khiến bạn cảm thấy tội lỗi hoặc bứt rứt…",
-      "3. Bẫy kiệt sức & môi trường công việc cần tránh dựa trên ranh giới đỏ của bạn…",
-      "4. Lộ trình thực hành 30 ngày + Ma trận chấm điểm quyết định theo trọng số Top 5…"
+      "1. 6 khoảnh khắc bạn đã kể cho thấy bạn hay ra quyết định theo kiểu nào, và vì sao bạn hăng hái nhất khi…",
+      "2. Chỗ giằng co giữa " + top1 + " và " + top2 + ": những lúc dễ làm bạn thấy có lỗi hoặc bứt rứt…",
+      "3. Kiểu việc và môi trường dễ làm bạn kiệt sức, nhìn từ ranh giới đỏ của bạn…",
+      "4. Kế hoạch tập 30 ngày và cách chấm điểm quyết định theo Top 5…"
     ].forEach(function (line) {
       blurGrid.appendChild(el("p", null, line));
     });
@@ -378,17 +378,17 @@
 
     var list = el("ul", { className: "pro-feature-list" });
     [
-      "Báo cáo luận giải chuyên sâu (AI) đọc trực tiếp bằng chứng sống & Top 5 của bạn.",
-      "Bước 8 tương tác: đặt mục tiêu BE–DO–HAVE cho 7 lĩnh vực đời sống.",
-      "Check-in sống đúng giá trị hằng tuần & Ma trận ra quyết định có trọng số Top 5.",
-      "Lưu đám mây, đồng bộ nhiều thiết bị, lịch sử nhiều năm & Xuất báo cáo PDF A4."
+      "Bản luận giải (AI) đọc thẳng những gì bạn đã viết và Top 5 của bạn.",
+      "Bước 8: đặt mục tiêu BE–DO–HAVE cho 7 lĩnh vực đời sống.",
+      "Check-in hằng tuần & Ma trận quyết định tính theo Top 5.",
+      "Lưu đám mây, đồng bộ nhiều thiết bị, giữ lịch sử nhiều năm, xuất báo cáo PDF A4."
     ].forEach(function (t) {
       list.appendChild(el("li", null, t));
     });
     box.appendChild(list);
 
     var foot = el("div", { className: "pro-upsell-foot" });
-    var ctaLabel = accState.user ? "Mở khóa Tìm Giá Trị Pro →" : "Mở khóa miễn phí 3 ngày dùng thử →";
+    var ctaLabel = accState.user ? "Mở khóa Tìm Giá Trị Pro →" : "Dùng thử miễn phí 3 ngày →";
     var ctaLink = el("a", { className: "btn btn-primary", href: "account.html" }, ctaLabel);
     ctaLink.addEventListener("click", function () {
       if (window.TGTAnalytics) {
@@ -409,21 +409,21 @@
     var report = extras.aiReport && Array.isArray(extras.aiReport.sections) ? extras.aiReport : null;
 
     var head = el("div", { className: "pro-tab-head" });
-    head.appendChild(el("h4", null, "Báo cáo luận giải chuyên sâu cá nhân hóa"));
+    head.appendChild(el("h4", null, "Bản luận giải viết riêng cho bạn"));
     head.appendChild(el("p", { className: "intro" },
-      "Hệ thống đọc trực tiếp 6 khoảnh khắc Bước 1, Top 5 giá trị và những điều bạn không chịu nổi để chỉ ra trục định vị, điểm căng nội tâm và bẫy kiệt sức của riêng bạn."));
+      "Bản này đọc 6 khoảnh khắc ở Bước 1, Top 5 giá trị và những điều bạn không chịu nổi, rồi chỉ ra trục chính, chỗ giằng co bên trong và những cái bẫy dễ làm bạn kiệt sức."));
     container.appendChild(head);
 
     var statusMsg = el("p", { className: "pro-status-note", role: "status", "aria-live": "polite" });
     var genBtn = el("button", { type: "button", className: "btn btn-primary btn-small" },
-      report ? "Tạo lại bản luận giải mới" : "Tạo bản luận giải cá nhân hóa");
+      report ? "Tạo lại bản luận giải mới" : "Tạo bản luận giải");
     var bodyWrap = el("div", { className: "ai-report-body" });
 
     function drawReport(rep) {
       bodyWrap.textContent = "";
       if (!rep) {
         bodyWrap.appendChild(el("p", { className: "empty-note" },
-          "Bấm nút phía trên để sinh bản luận giải 4 phần cho bảng giá trị của bạn. Kết quả sẽ tự động lưu vào đám mây và đưa vào bản xuất PDF A4."));
+          "Bấm nút ở trên để tạo bản luận giải 4 phần cho bảng giá trị của bạn. Bản này tự lưu lên đám mây và có trong file PDF A4."));
         return;
       }
       if (rep.headline) {
@@ -437,7 +437,7 @@
       });
       if (rep.generatedAt) {
         bodyWrap.appendChild(el("p", { className: "pro-status-note" },
-          "Tạo lúc " + formatDateVi(rep.generatedAt) + (rep.mode === "structured" ? " · Chế độ phân tích cấu trúc." : " · Phân tích AI chuyên sâu.")));
+          "Tạo lúc " + formatDateVi(rep.generatedAt) + (rep.mode === "structured" ? " · Phân tích theo khung có sẵn." : " · Phân tích bằng AI.")));
       }
     }
 
@@ -445,11 +445,11 @@
       var snap = App.getState();
       var rank = App.getRanking();
       if (rank.length < 3) {
-        statusMsg.textContent = "Cần hoàn thành ít nhất 3 giá trị xếp hạng trước khi phân tích.";
+        statusMsg.textContent = "Cần xếp hạng xong ít nhất 3 giá trị rồi mới phân tích được.";
         return;
       }
       genBtn.disabled = true;
-      statusMsg.textContent = "Đang phân tích bảng giá trị & bằng chứng sống của bạn…";
+      statusMsg.textContent = "Đang đọc bảng giá trị và những gì bạn đã viết…";
       if (window.TGTAnalytics) {
         window.TGTAnalytics.track("ai_report_generate", 8, {});
       }
@@ -464,12 +464,12 @@
           cur.aiReport = res.report;
           App.setExtras(cur);
           drawReport(res.report);
-          statusMsg.textContent = "Đã hoàn tất bản luận giải và lưu vào hành trình.";
+          statusMsg.textContent = "Xong bản luận giải, đã lưu vào bài của bạn.";
         } else {
-          statusMsg.textContent = "Chưa nhận được kết quả phân tích. Vui lòng thử lại.";
+          statusMsg.textContent = "Chưa nhận được kết quả. Bạn thử lại nhé.";
         }
       }).catch(function (err) {
-        statusMsg.textContent = (err && err.message) ? err.message : "Không thể kết nối máy chủ phân tích.";
+        statusMsg.textContent = (err && err.message) ? err.message : "Không kết nối được máy chủ phân tích.";
       }).finally(function () {
         genBtn.disabled = false;
       });
@@ -485,7 +485,7 @@
   function renderBdhTab(container, App, Billing) {
     container.appendChild(el("h4", null, "Bước 8 · Đặt mục tiêu theo mô hình BE – DO – HAVE"));
     container.appendChild(el("p", { className: "intro" },
-      "Chọn một lĩnh vực đời sống, neo vào một giá trị trong top của bạn, rồi trả lời ngược: để có điều mình muốn (HAVE), tôi cần làm gì đều đặn (DO), và trở thành người thế nào (BE)?"));
+      "Chọn một lĩnh vực, gắn nó với một giá trị trong top của bạn, rồi đi ngược lại: muốn có điều đó (HAVE), tôi cần đều đặn làm gì (DO), và cần trở thành người thế nào (BE)?"));
 
     var extras = App.getExtras();
     var goals = Billing.sanitizeGoals(extras.goals || []);
@@ -503,7 +503,7 @@
       listWrap.textContent = "";
       if (!goals.length) {
         listWrap.appendChild(el("p", { className: "empty-note" },
-          "Chưa có mục tiêu nào. Bấm “+ Thêm mục tiêu lĩnh vực” bên dưới để bắt đầu với 1 lĩnh vực quan trọng nhất hiện nay."));
+          "Chưa có mục tiêu nào. Bấm “+ Thêm mục tiêu lĩnh vực” bên dưới, bắt đầu với lĩnh vực quan trọng nhất lúc này."));
         return;
       }
 
@@ -522,8 +522,8 @@
           saveGoals(goals);
         });
 
-        var valSel = el("select", { "aria-label": "Giá trị dẫn dắt" });
-        valSel.appendChild(el("option", { value: "" }, "— Gắn với giá trị cốt lõi —"));
+        var valSel = el("select", { "aria-label": "Giá trị gắn với mục tiêu" });
+        valSel.appendChild(el("option", { value: "" }, "Gắn với giá trị nào?"));
         rank.forEach(function (v, ri) {
           var opt = el("option", { value: v }, "#" + (ri + 1) + " " + v);
           if (v === g.linkedValue) opt.selected = true;
@@ -548,9 +548,9 @@
 
         var grid = el("div", { className: "bdh-grid" });
         [
-          ["be", "BE — Tôi cần trở thành người thế nào?", "Ví dụ: người giữ lời hứa với chính mình về giờ ngủ và vận động"],
-          ["doText", "DO — Việc cụ thể tôi làm đều đặn?", "Ví dụ: tập 30 phút vào 6h30 sáng thứ 2–4–6, không nhận họp sau 19h"],
-          ["have", "HAVE — Kết quả nhìn thấy được?", "Ví dụ: đủ sức bền chơi với con cuối tuần và giảm kiệt sức"]
+          ["be", "BE: Tôi cần trở thành người thế nào?", "Ví dụ: người giữ lời hứa với chính mình về giờ ngủ và vận động"],
+          ["doText", "DO: Việc cụ thể tôi làm đều đặn?", "Ví dụ: tập 30 phút vào 6h30 sáng thứ 2–4–6, không nhận họp sau 19h"],
+          ["have", "HAVE: Kết quả nhìn thấy được?", "Ví dụ: đủ sức bền chơi với con cuối tuần và giảm kiệt sức"]
         ].forEach(function (f) {
           var col = el("div", { className: "bdh-field" });
           col.appendChild(el("label", null, f[1]));
@@ -566,10 +566,10 @@
         card.appendChild(grid);
 
         var revWrap = el("div", { className: "bdh-field bdh-reverse" });
-        revWrap.appendChild(el("label", null, "Kiểm tra ngược — Mục tiêu này có vô tình vi phạm giá trị đứng cao hơn không?"));
+        revWrap.appendChild(el("label", null, "Kiểm tra ngược: mục tiêu này có vô tình đạp lên giá trị xếp cao hơn không?"));
         var revInp = el("input", {
           type: "text",
-          placeholder: "Ví dụ: không — vẫn giữ trọn bữa tối với gia đình"
+          placeholder: "Ví dụ: không, vẫn giữ trọn bữa tối với gia đình"
         });
         revInp.value = g.reverseCheck || "";
         revInp.addEventListener("input", function () {
@@ -617,7 +617,7 @@
 
     container.appendChild(el("h4", null, "Check-in sống đúng giá trị (2 phút cuối tuần)"));
     container.appendChild(el("p", { className: "intro" },
-      "Tuần vừa qua bạn đã sống đúng với từng giá trị trong Top 5 ở mức nào (1 = trượt xa, 5 = sống trọn vẹn)? Lưu lại đều đặn để theo dõi chỉ số đồng điệu theo thời gian."));
+      "Tuần qua bạn sống đúng từng giá trị trong Top 5 tới đâu (1 = lệch xa, 5 = sống trọn)? Lưu đều mỗi tuần để xem chỉ số đồng điệu thay đổi thế nào."));
 
     var draftScores = {};
     rank.forEach(function (v) { draftScores[v] = 3; });
@@ -736,7 +736,7 @@
 
     container.appendChild(el("h4", null, "Ma trận ra quyết định theo trọng số Top 5"));
     container.appendChild(el("p", { className: "intro" },
-      "Đang phân vân đổi việc, nhận dự án hay chọn hướng đi? Chấm từng phương án từ 1–5 theo Top 5 giá trị — hệ thống tự nhân trọng số (#1 = 5x, #2 = 4x, ..., #5 = 1x) để chỉ ra lựa chọn đồng điệu nhất."));
+      "Đang phân vân đổi việc, nhận dự án hay chọn hướng đi? Chấm từng phương án từ 1–5 theo Top 5 giá trị. Trang tự nhân hệ số (#1 = 5x, #2 = 4x, ..., #5 = 1x) để chỉ ra phương án hợp với giá trị của bạn nhất."));
 
     var qInp = el("input", {
       type: "text",
@@ -758,7 +758,7 @@
       if (!Growth) return;
       var ranked = Growth.scoreDecisionOptions(dec.options, rank);
       if (!ranked.length) return;
-      resultWrap.appendChild(el("h5", null, "Kết quả xếp hạng độ phù hợp giá trị"));
+      resultWrap.appendChild(el("h5", null, "Phương án nào hợp giá trị nhất"));
       ranked.forEach(function (r, idx) {
         var row = el("div", { className: "decision-res-row" + (idx === 0 ? " top" : "") });
         row.appendChild(el("strong", null, (idx === 0 ? "★ " : "") + r.name));
@@ -863,7 +863,7 @@
     var info = el("div");
     info.appendChild(el("strong", null, "Tìm Giá Trị Pro · " + accState.entitlement.label));
     var statusP = el("p", { id: "proCloudStatus", className: "pro-status-note" },
-      lastSyncedText || "Tự động đồng bộ lên đám mây khi bạn chỉnh sửa.");
+      lastSyncedText || "Bạn sửa gì, trang tự đồng bộ lên đám mây.");
     info.appendChild(statusP);
     bar.appendChild(info);
 

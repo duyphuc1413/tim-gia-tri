@@ -122,7 +122,7 @@
       } else {
         ctx.fillStyle = "#7D7468";
         ctx.font = "italic 25px 'Noto Serif', Georgia, serif";
-        ctx.fillText(idx === 0 ? "Giá trị dẫn đường số 1" : "Giá trị cốt lõi đã sống", 148, cardY + 124);
+        ctx.fillText(idx === 0 ? "Giá trị số 1" : "Giá trị cốt lõi đã sống", 148, cardY + 124);
       }
 
       cardY += cardH + gap;

@@ -122,16 +122,16 @@
 
     if (ent.status === "paid") {
       $("planTag").textContent = "Đang dùng Tìm Giá Trị Pro";
-      $("planHeadline").textContent = "Xin chào " + ident + " — Gói Pro còn " + ent.daysLeft + " ngày";
-      $("planSubline").textContent = "Hạn sử dụng đến ngày " + formatDateVi(ent.expiresAt) + ". Toàn bộ tính năng lưu đám mây, lịch sử nhiều năm, Bước 8 BE–DO–HAVE và xuất PDF A4 đang mở.";
+      $("planHeadline").textContent = "Chào " + ident + ", gói Pro còn " + ent.daysLeft + " ngày";
+      $("planSubline").textContent = "Dùng được đến ngày " + formatDateVi(ent.expiresAt) + ". Bạn đang có đủ: lưu đám mây, lịch sử nhiều năm, Bước 8 BE–DO–HAVE và xuất PDF A4.";
     } else if (ent.status === "trial") {
       $("planTag").textContent = "Đang dùng thử miễn phí 3 ngày";
-      $("planHeadline").textContent = "Xin chào " + ident + " — Còn " + ent.daysLeft + " ngày dùng thử Pro";
-      $("planSubline").textContent = "Dùng thử kết thúc ngày " + formatDateVi(ent.expiresAt) + ". Bạn có thể trải nghiệm toàn bộ tính năng Pro ngay lúc này; hệ thống không tự trừ tiền khi hết hạn.";
+      $("planHeadline").textContent = "Chào " + ident + ", bạn còn " + ent.daysLeft + " ngày dùng thử Pro";
+      $("planSubline").textContent = "Dùng thử hết vào ngày " + formatDateVi(ent.expiresAt) + ". Trong lúc này bạn dùng được mọi tính năng Pro, hết hạn cũng không bị trừ tiền.";
     } else {
       $("planTag").textContent = "Tài khoản miễn phí";
-      $("planHeadline").textContent = "Xin chào " + ident + " — Gói Pro đã hết hạn";
-      $("planSubline").textContent = "Hành trình 7 bước và dữ liệu đã lưu vẫn xem được bình thường. Chọn gói Tháng hoặc Năm bên dưới để tiếp tục đồng bộ đám mây và dùng Bước 8 BE–DO–HAVE.";
+      $("planHeadline").textContent = "Chào " + ident + ", gói Pro đã hết hạn";
+      $("planSubline").textContent = "Bài 7 bước và dữ liệu đã lưu vẫn xem bình thường. Chọn một gói bên dưới để tiếp tục đồng bộ đám mây và dùng Bước 8 BE–DO–HAVE.";
     }
 
     $("profileName").value = p.display_name || "";
@@ -153,7 +153,7 @@
       wrap.textContent = "";
       if (!list.length) {
         wrap.appendChild(el("p", { className: "empty-note" },
-          "Chưa có hành trình nào được đồng bộ lên đám mây. Hãy mở workbook và làm hành trình — hệ thống sẽ tự lưu khi bạn đang trong hạn dùng thử hoặc gói Pro."));
+          "Chưa có bài nào trên đám mây. Mở bài tự làm và bắt đầu, trang sẽ tự lưu lên khi bạn còn hạn dùng thử hoặc gói Pro."));
         return;
       }
       list.forEach(function (item) {
@@ -170,7 +170,7 @@
         acts.appendChild(el("a", {
           className: "btn btn-ghost btn-small",
           href: "index.html?loadJourney=" + encodeURIComponent(item.id)
-        }, "Mở trong workbook"));
+        }, "Mở trong bài tự làm"));
         var delBtn = el("button", { type: "button", className: "btn btn-ghost btn-small" }, "Xóa");
         delBtn.addEventListener("click", function () {
           if (!window.confirm("Xóa bản lưu này khỏi đám mây?")) return;
@@ -222,11 +222,11 @@
     banner.hidden = false;
     if (status === "success") {
       banner.classList.add("ok");
-      banner.textContent = "Đã nhận thông tin chuyển khoản từ PayOS. Hệ thống đang cập nhật hạn Pro của bạn (thường mất 2–5 giây)…";
+      banner.textContent = "Đã nhận thông tin chuyển khoản từ PayOS. Đang cập nhật hạn Pro cho bạn (thường mất 2–5 giây)…";
       setTimeout(function () { Account.refreshProfile(); }, 2500);
       setTimeout(function () { Account.refreshProfile(); }, 6000);
     } else if (status === "cancel") {
-      banner.textContent = "Bạn đã hủy phiên thanh toán VietQR. Bạn có thể chọn lại gói bất cứ lúc nào.";
+      banner.textContent = "Bạn đã hủy thanh toán VietQR. Lúc nào muốn thì cứ chọn lại gói.";
     }
   }
 
@@ -274,21 +274,21 @@
       var email = $("authEmail").value.trim();
       var password = $("authPassword").value;
       var name = $("authName").value.trim();
-      if (!email) { setMsg("authMsg", "Vui lòng nhập email."); return; }
+      if (!email) { setMsg("authMsg", "Bạn chưa nhập email."); return; }
 
       setMsg("authMsg", "Đang xử lý…");
       var req;
       if (emailMode === "forgot") {
         req = Account.resetPassword(email).then(function () {
-          setMsg("authMsg", "Đã gửi email đặt lại mật khẩu. Hãy kiểm tra hộp thư (kể cả mục Spam).", true);
+          setMsg("authMsg", "Đã gửi email đặt lại mật khẩu. Bạn xem hộp thư nhé, cả mục Spam.", true);
         });
       } else if (emailMode === "signup") {
-        if (password.length < 6) { setMsg("authMsg", "Mật khẩu cần tối thiểu 6 ký tự."); return; }
+        if (password.length < 6) { setMsg("authMsg", "Mật khẩu cần ít nhất 6 ký tự."); return; }
         req = Account.signUpWithEmail(email, password, name).then(function (data) {
           if (data && data.session) {
-            setMsg("authMsg", "Đăng ký thành công! Bạn đã có 3 ngày dùng thử Pro.", true);
+            setMsg("authMsg", "Đăng ký xong! Bạn có 3 ngày dùng thử Pro.", true);
           } else {
-            setMsg("authMsg", "Đăng ký thành công! Hãy mở email để xác nhận tài khoản rồi đăng nhập.", true);
+            setMsg("authMsg", "Đăng ký xong! Mở email để xác nhận tài khoản rồi đăng nhập nhé.", true);
           }
         });
       } else {
@@ -298,7 +298,7 @@
       }
 
       req.catch(function (err) {
-        setMsg("authMsg", err && err.message ? err.message : "Không thể thực hiện yêu cầu lúc này.");
+        setMsg("authMsg", err && err.message ? err.message : "Chưa làm được lúc này, bạn thử lại sau nhé.");
       });
     });
 
@@ -318,7 +318,7 @@
       Account.sendPhoneOtp(phone).then(function (normalized) {
         pendingZaloPhone = normalized;
         $("zaloVerifyForm").hidden = false;
-        setMsg("authMsg", "Đã gửi mã OTP tới Zalo của số " + phone + ". Hãy nhập mã 6 chữ số bên dưới.", true);
+        setMsg("authMsg", "Đã gửi mã OTP tới Zalo của số " + phone + ". Nhập mã 6 số vào ô bên dưới.", true);
         $("zaloOtp").focus();
       }).catch(function (err) {
         setMsg("authMsg", err && err.message ? err.message : "Không gửi được mã OTP qua Zalo.");
@@ -338,7 +338,7 @@
     $("zaloVerifyForm").addEventListener("submit", function (e) {
       e.preventDefault();
       var token = $("zaloOtp").value.trim();
-      if (!token) { setMsg("authMsg", "Vui lòng nhập mã OTP từ Zalo."); return; }
+      if (!token) { setMsg("authMsg", "Bạn chưa nhập mã OTP từ Zalo."); return; }
       setMsg("authMsg", "Đang xác thực mã OTP…");
       Account.verifyPhoneOtp(pendingZaloPhone, token).then(function () {
         setMsg("authMsg", "Đăng nhập thành công!", true);
@@ -390,7 +390,7 @@
     $("recoveryForm").addEventListener("submit", function (e) {
       e.preventDefault();
       var pw = $("newPasswordInput").value;
-      if (pw.length < 6) { setMsg("recoveryMsg", "Mật khẩu cần tối thiểu 6 ký tự."); return; }
+      if (pw.length < 6) { setMsg("recoveryMsg", "Mật khẩu cần ít nhất 6 ký tự."); return; }
       Account.updatePassword(pw).then(function () {
         setMsg("recoveryMsg", "Đã cập nhật mật khẩu mới.", true);
         $("recoveryBox").hidden = true;
@@ -401,7 +401,7 @@
 
     // Xóa tài khoản
     $("deleteAccountBtn").addEventListener("click", function () {
-      if (!window.confirm("Bạn chắc chắn muốn xóa vĩnh viễn tài khoản và toàn bộ dữ liệu đã lưu trên đám mây? Thao tác này không thể hoàn tác.")) return;
+      if (!window.confirm("Xóa vĩnh viễn tài khoản và mọi dữ liệu đã lưu trên đám mây? Đã xóa thì không lấy lại được.")) return;
       setMsg("dangerMsg", "Đang xóa tài khoản…");
       Account.deleteAccount().then(function () {
         window.location.href = "index.html";

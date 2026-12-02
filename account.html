@@ -6,9 +6,9 @@
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#fcfbf8" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#161514" media="(prefers-color-scheme: dark)" />
-<meta name="description" content="Đăng nhập, dùng thử 3 ngày miễn phí và nâng cấp gói Tìm Giá Trị Pro — lưu đám mây, đồng bộ nhiều thiết bị, lịch sử nhiều năm và Bước 8 BE–DO–HAVE." />
+<meta name="description" content="Đăng nhập, dùng thử miễn phí 3 ngày và nâng cấp Tìm Giá Trị Pro: lưu lên đám mây, đồng bộ nhiều thiết bị, giữ lịch sử nhiều năm và làm Bước 8 BE–DO–HAVE." />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23a93226'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
-<title>Tài khoản &amp; Gói Pro — Tìm Giá Trị</title>
+<title>Tài khoản &amp; Gói Pro · Tìm Giá Trị</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Noto+Serif:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet" />
@@ -18,8 +18,8 @@
 <nav class="quicknav" aria-label="Điều hướng">
   <div class="wrap quicknav-bar">
     <div class="quicknav-inner">
-      <a href="index.html">← Quay lại workbook</a>
-      <a href="index.html#hanh-trinh">Làm hành trình</a>
+      <a href="index.html">← Về bài tự làm</a>
+      <a href="index.html#hanh-trinh">Làm bài 7 bước</a>
       <a href="privacy.html">Bảo mật &amp; Điều khoản</a>
     </div>
     <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false">Chế độ tối</button>
@@ -30,14 +30,14 @@
   <div class="wrap">
     <header class="account-header">
       <p class="sec-tag">Tài khoản &amp; Gói Pro</p>
-      <h1>Đồng hành cùng bảng giá trị qua nhiều năm</h1>
-      <p class="lede">Hành trình 7 bước cốt lõi luôn miễn phí và không cần đăng nhập. Tài khoản Pro giúp bạn lưu trữ đám mây, đồng bộ nhiều thiết bị, làm Bước 8 BE–DO–HAVE, nhận email nhắc soi lại hằng tháng và xuất báo cáo PDF A4.</p>
+      <h1>Giữ bảng giá trị bên mình qua nhiều năm</h1>
+      <p class="lede">Bài 7 bước luôn miễn phí, không cần đăng nhập. Có tài khoản Pro, bạn lưu được bài lên đám mây, mở trên nhiều thiết bị, làm thêm Bước 8 BE–DO–HAVE, nhận email nhắc soi lại mỗi tháng và xuất báo cáo PDF khổ A4.</p>
     </header>
 
     <div id="paymentBanner" class="account-banner" hidden role="status" aria-live="polite"></div>
     <div id="setupNotice" class="tip-box" hidden>
       <strong>Chế độ xem trước (chưa kết nối máy chủ)</strong>
-      Chủ trang chưa điền <code>supabaseUrl</code> và <code>supabaseAnonKey</code> trong <code>assets/js/config.js</code>. Bạn vẫn có thể xem bảng gói dịch vụ bên dưới và sử dụng toàn bộ hành trình 7 bước miễn phí tại <a href="index.html">trang chính</a>.
+      Chủ trang chưa điền <code>supabaseUrl</code> và <code>supabaseAnonKey</code> trong <code>assets/js/config.js</code>. Bạn vẫn xem được bảng giá bên dưới và làm trọn bài 7 bước miễn phí ở <a href="index.html">trang chính</a>.
     </div>
 
     <!-- KHU VỰC ĐĂNG NHẬP / ĐĂNG KÝ (khi chưa đăng nhập) -->
@@ -69,7 +69,7 @@
             </div>
             <div class="field" id="passwordField">
               <label for="authPassword">Mật khẩu</label>
-              <input id="authPassword" type="password" required autocomplete="current-password" minlength="6" placeholder="Tối thiểu 6 ký tự" />
+              <input id="authPassword" type="password" required autocomplete="current-password" minlength="6" placeholder="Ít nhất 6 ký tự" />
             </div>
             <button type="submit" class="btn btn-primary" id="emailSubmitBtn">Đăng nhập</button>
           </form>
@@ -77,7 +77,7 @@
 
         <!-- Tab SĐT + OTP Zalo -->
         <div id="tabZalo" class="auth-pane" hidden>
-          <p class="auth-hint">Nhập số điện thoại Việt Nam — mã xác thực 6 số sẽ được gửi trực tiếp vào tài khoản <strong>Zalo</strong> của bạn (qua Zalo ZNS).</p>
+          <p class="auth-hint">Nhập số điện thoại Việt Nam, chúng tôi sẽ gửi mã xác thực 6 số vào <strong>Zalo</strong> của bạn (qua Zalo ZNS).</p>
           <form id="zaloPhoneForm" class="account-form" novalidate>
             <div class="field">
               <label for="zaloPhone">Số điện thoại Việt Nam</label>
@@ -101,13 +101,13 @@
         <div class="auth-divider"><span>hoặc</span></div>
         <button type="button" class="btn btn-ghost auth-google-btn" id="googleSignInBtn">Tiếp tục với Google</button>
         <p class="account-msg" id="authMsg" role="status" aria-live="polite"></p>
-        <p class="auth-legal">Bằng việc đăng ký, bạn đồng ý với <a href="privacy.html">Chính sách bảo mật &amp; Điều khoản sử dụng</a>. Tài khoản mới tự động nhận <strong>3 ngày dùng thử Pro miễn phí</strong>, không cần thẻ ngân hàng.</p>
+        <p class="auth-legal">Khi đăng ký, bạn đồng ý với <a href="privacy.html">Chính sách bảo mật &amp; Điều khoản sử dụng</a>. Tài khoản mới được <strong>dùng thử Pro miễn phí 3 ngày</strong>, không cần thẻ ngân hàng.</p>
       </div>
 
       <aside class="panel pricing-summary">
-        <p class="sec-tag">Minh bạch chi phí</p>
+        <p class="sec-tag">Chi phí rõ ràng</p>
         <h2>Dùng thử 3 ngày · Không tự trừ tiền</h2>
-        <p class="intro">Hết 3 ngày dùng thử, dữ liệu bạn đã lưu vẫn luôn xem và tải về được — hệ thống không khóa hay xóa dữ liệu của bạn.</p>
+        <p class="intro">Hết 3 ngày dùng thử, bạn vẫn xem và tải về được những gì đã lưu. Chúng tôi không khóa hay xóa dữ liệu của bạn.</p>
         <div class="mini-plans">
           <div class="mini-plan">
             <div>
@@ -119,24 +119,24 @@
           <div class="mini-plan featured">
             <div>
               <strong>Gói Năm · Tiết kiệm 74%</strong>
-              <span>Chỉ ~25.000đ/tháng cho trọn 1 năm</span>
+              <span>Tính ra khoảng 25.000đ/tháng</span>
             </div>
             <span class="mini-price">299.000đ<small>/năm</small></span>
           </div>
           <div class="mini-plan">
             <div>
               <strong>Gói Trọn Đời · Trả 1 lần</strong>
-              <span>Sở hữu vĩnh viễn + báo cáo AI &amp; PDF</span>
+              <span>Dùng Pro vĩnh viễn, kèm báo cáo AI &amp; PDF</span>
             </div>
             <span class="mini-price">499.000đ<small>/trọn đời</small></span>
           </div>
         </div>
         <ul class="pro-feature-list">
-          <li>Báo cáo luận giải chuyên sâu (AI) viết riêng từ bằng chứng sống</li>
-          <li>Bước 8 tương tác BE–DO–HAVE cho 7 lĩnh vực</li>
-          <li>Check-in sống đúng giá trị hằng tuần &amp; Ma trận ra quyết định</li>
-          <li>Lưu đám mây, đồng bộ nhiều thiết bị &amp; lịch sử qua nhiều năm</li>
-          <li>Email nhắc soi lại hằng tháng &amp; Xuất báo cáo PDF A4 dàn trang sẵn</li>
+          <li>Bản luận giải AI viết riêng cho bạn, dựa trên những gì bạn đã kể</li>
+          <li>Bước 8: đặt mục tiêu BE–DO–HAVE cho 7 lĩnh vực đời sống</li>
+          <li>Check-in mỗi tuần xem mình sống đúng giá trị tới đâu &amp; Ma trận quyết định</li>
+          <li>Lưu đám mây, đồng bộ nhiều thiết bị, giữ lịch sử nhiều năm</li>
+          <li>Email nhắc soi lại mỗi tháng, xuất báo cáo PDF A4 đã dàn trang sẵn</li>
         </ul>
       </aside>
     </section>
@@ -150,7 +150,7 @@
           <p id="planSubline" class="intro"></p>
         </div>
         <div class="status-actions">
-          <a class="btn btn-primary" href="index.html#hanh-trinh">Mở workbook →</a>
+          <a class="btn btn-primary" href="index.html#hanh-trinh">Mở bài tự làm →</a>
           <button type="button" class="btn btn-ghost" id="signOutBtn">Đăng xuất</button>
         </div>
       </div>
@@ -159,7 +159,7 @@
       <div id="recoveryBox" class="panel" hidden>
         <h3>Đặt mật khẩu mới</h3>
         <form id="recoveryForm" class="account-form inline-form">
-          <input id="newPasswordInput" type="password" minlength="6" required placeholder="Mật khẩu mới (tối thiểu 6 ký tự)" />
+          <input id="newPasswordInput" type="password" minlength="6" required placeholder="Mật khẩu mới (ít nhất 6 ký tự)" />
           <button type="submit" class="btn btn-primary">Lưu mật khẩu mới</button>
         </form>
         <p class="account-msg" id="recoveryMsg" role="status"></p>
@@ -168,27 +168,27 @@
       <!-- Chọn / Gia hạn gói Pro -->
       <section class="account-block">
         <h3>Nâng cấp hoặc gia hạn Tìm Giá Trị Pro</h3>
-        <p class="intro">Thanh toán bằng chuyển khoản <strong>VietQR qua PayOS</strong> — tự động kích hoạt sau vài giây. Khi mua thêm gói khi đang còn hạn, thời gian mới được <strong>cộng dồn</strong> vào ngày hết hạn hiện tại.</p>
+        <p class="intro">Thanh toán bằng chuyển khoản <strong>VietQR qua PayOS</strong>, gói tự kích hoạt sau vài giây. Nếu mua thêm khi gói cũ còn hạn, thời gian mới được <strong>cộng dồn</strong> vào ngày hết hạn hiện tại.</p>
         <div class="pricing-cards pricing-cards-3">
           <div class="panel pricing-card">
             <p class="sec-tag">Linh hoạt</p>
             <h4>Gói Tháng</h4>
             <p class="price-figure">99.000đ <span>/ tháng</span></p>
-            <p class="price-note">Không tự trừ tiền ngân hàng. Phù hợp khi bạn muốn trải nghiệm ngắn hạn toàn bộ công cụ Pro.</p>
+            <p class="price-note">Không tự trừ tiền ngân hàng. Hợp khi bạn chỉ cần dùng các công cụ Pro trong thời gian ngắn.</p>
             <button type="button" class="btn btn-ghost" data-buy-plan="monthly">Thanh toán 99.000đ qua VietQR</button>
           </div>
           <div class="panel pricing-card featured">
             <p class="sec-tag">Tiết kiệm 74% · Khuyên dùng</p>
             <h4>Gói Năm</h4>
             <p class="price-figure">299.000đ <span>/ năm</span></p>
-            <p class="price-note">Chỉ ~25.000đ/tháng. Đủ trọn chu kỳ báo cáo AI, check-in hằng tuần, soi hằng tháng và làm lại hằng năm.</p>
+            <p class="price-note">Tính ra khoảng 25.000đ/tháng. Đủ một vòng trọn: báo cáo AI, check-in hằng tuần, soi lại hằng tháng và làm lại sau một năm.</p>
             <button type="button" class="btn btn-primary" data-buy-plan="yearly">Thanh toán 299.000đ qua VietQR</button>
           </div>
           <div class="panel pricing-card">
             <p class="sec-tag">Trả 1 lần · Không lo gia hạn</p>
             <h4>Gói Trọn Đời</h4>
             <p class="price-figure">499.000đ <span>/ trọn đời</span></p>
-            <p class="price-note">Thanh toán duy nhất một lần. Sở hữu vĩnh viễn mọi tính năng Pro, báo cáo AI và các cập nhật tương lai.</p>
+            <p class="price-note">Trả một lần là xong. Dùng vĩnh viễn mọi tính năng Pro, báo cáo AI và các bản cập nhật sau này.</p>
             <button type="button" class="btn btn-ghost" data-buy-plan="lifetime">Thanh toán 499.000đ qua VietQR</button>
           </div>
         </div>
@@ -197,7 +197,7 @@
 
       <!-- Lịch sử hành trình đám mây -->
       <section class="account-block">
-        <h3>Lịch sử hành trình đã lưu trên đám mây</h3>
+        <h3>Các bài đã lưu trên đám mây</h3>
         <div id="journeysList" class="cloud-list">
           <p class="empty-note">Đang tải danh sách…</p>
         </div>
@@ -237,7 +237,7 @@
       <section class="account-block">
         <div class="panel danger-card">
           <h3>Quyền xóa dữ liệu cá nhân</h3>
-          <p class="intro">Bạn có thể xóa vĩnh viễn tài khoản cùng toàn bộ hành trình đã lưu trên máy chủ bất cứ lúc nào (theo Nghị định 13/2023/NĐ-CP). Dữ liệu đã lưu cục bộ trên trình duyệt không bị ảnh hưởng trừ khi bạn tự xóa.</p>
+          <p class="intro">Bạn có thể xóa vĩnh viễn tài khoản cùng mọi bài đã lưu trên máy chủ bất cứ lúc nào (theo Nghị định 13/2023/NĐ-CP). Dữ liệu lưu trên trình duyệt của bạn vẫn còn nguyên, trừ khi bạn tự xóa.</p>
           <button type="button" class="btn btn-ghost btn-small btn-danger" id="deleteAccountBtn">Xóa vĩnh viễn tài khoản</button>
           <p class="account-msg" id="dangerMsg" role="status"></p>
         </div>
