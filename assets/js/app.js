@@ -302,7 +302,7 @@
     countEl.appendChild(document.createTextNode("Bạn đã viết "));
     countEl.appendChild(el("strong", null, filled + " / " + Core.EXPERIENCE_FIELDS.length));
     countEl.appendChild(document.createTextNode(" khoảnh khắc." + (filled >= LIMITS.minFilledExps
-      ? " Đủ để đi tiếp — viết thêm được ô nào, kết quả càng thật ô đó."
+      ? " Đủ để đi tiếp. Viết thêm được ô nào thì kết quả thật thêm chừng đó."
       : " Cần ít nhất " + LIMITS.minFilledExps + " ô viết cụ thể (mỗi ô từ " + LIMITS.minExpChars + " ký tự).")));
 
     expAreas.forEach(function (ta) {
@@ -373,7 +373,7 @@
     chips.forEach(function (c) { c.classList.toggle("hinted", mentioned.indexOf(c.dataset.value) >= 0); });
     if (hintEl) {
       hintEl.textContent = mentioned.length
-        ? "Những từ bạn đã tự viết ra ở Bước 1 (gạch chân bên dưới): " + mentioned.join(", ") + ". Đây chỉ là gợi ý — chọn vì nó vang lên, không phải vì nó xuất hiện."
+        ? "Những từ bạn đã tự viết ra ở Bước 1 (gạch chân bên dưới): " + mentioned.join(", ") + ". Chỉ là gợi ý thôi: chọn từ vì thấy đúng với mình, đừng chọn chỉ vì nó có trong bài viết."
         : "";
     }
   }
@@ -400,8 +400,8 @@
     });
     zone.appendChild(ul);
     zone.appendChild(el("p", { className: "echo-note" }, reading.missed.length
-      ? "Có điều-không-chịu-nổi chưa khớp với giá trị “đã sống” nào của bạn. Có thể bạn đã bỏ sót một giá trị — hãy cân nhắc: " + reading.missed.join(", ") + ". Muốn thêm, quay lại Bước 2–3."
-      : "Chiều ngược khớp với bảng giá trị “đã sống” của bạn (dấu ✓) — một tín hiệu tốt."));
+      ? "Có điều không chịu nổi chưa khớp với giá trị “đã sống” nào của bạn. Có thể bạn đã bỏ sót một giá trị, thử cân nhắc: " + reading.missed.join(", ") + ". Muốn thêm thì quay lại Bước 2–3."
+      : "Chiều ngược khớp với bảng giá trị “đã sống” của bạn (dấu ✓). Dấu hiệu tốt."));
   }
 
   /* ---------- Step 2 & Step 4: Chips ---------- */
@@ -434,7 +434,7 @@
         b.setAttribute("aria-pressed", "false");
       } else {
         if (!isAnti && arr.length >= LIMITS.maxSelected) {
-          setMsg("Bạn đã chọn " + LIMITS.maxSelected + " từ — đủ rộng rồi. Hãy bỏ bớt từ kém vang hơn trước khi thêm từ mới.");
+          setMsg("Bạn đã chọn " + LIMITS.maxSelected + " từ, vậy là đủ rộng rồi. Bỏ bớt từ ít hợp hơn trước khi thêm từ mới.");
           return;
         }
         arr.push(text);
@@ -487,14 +487,14 @@
       if (existing.getAttribute("aria-pressed") !== "true") {
         existing.click();
       } else {
-        setMsg("“" + existing.dataset.value + "” đã được chọn rồi.", true);
+        setMsg("“" + existing.dataset.value + "” đã có trong danh sách rồi.", true);
       }
       inp.value = "";
       return;
     }
 
     if (!isAnti && state.selected.length >= LIMITS.maxSelected) {
-      setMsg("Bạn đã chọn đủ " + LIMITS.maxSelected + " từ. Hãy bỏ bớt một từ trước khi thêm từ mới.");
+      setMsg("Bạn đã chọn đủ " + LIMITS.maxSelected + " từ. Bỏ bớt một từ rồi hãy thêm từ mới.");
       return;
     }
 
@@ -523,7 +523,7 @@
     list.textContent = "";
     if (!state.selected.length) {
       list.appendChild(el("div", { className: "empty-note" },
-        "Bạn chưa chọn giá trị nào ở bước 2. Hãy quay lại bước 2 và chọn ít nhất " + LIMITS.minSelected + " từ vang lên với bạn."));
+        "Bạn chưa chọn giá trị nào ở bước 2. Quay lại bước 2 và chọn ít nhất " + LIMITS.minSelected + " từ thấy đúng với mình."));
       $("livedCount").textContent = "";
       return;
     }
@@ -594,7 +594,7 @@
     if (lived.length < LIMITS.minLived) {
       zone.textContent = "";
       zone.appendChild(el("div", { className: "empty-note" },
-        "Cần ít nhất " + LIMITS.minLived + " giá trị “đã sống” để xếp hạng. Hãy quay lại bước 3 và phân loại thêm — trung thực nhé: giá trị nào bạn thực sự đã có bằng chứng trong đời?"));
+        "Cần ít nhất " + LIMITS.minLived + " giá trị “đã sống” để xếp hạng. Quay lại bước 3 và phân loại thêm, thật lòng nhé: giá trị nào bạn đã có bằng chứng trong đời?"));
       return;
     }
 
@@ -711,7 +711,7 @@
     wrap.appendChild(duel);
 
     wrap.appendChild(el("p", { className: "duel-note" },
-      "Chọn đáp án bật ra đầu tiên. Không có đáp án đúng — chỉ có đáp án thật. Phím tắt: ← / → (hoặc 1 / 2) để chọn nhanh, Backspace để lùi 1 cặp."));
+      "Chọn cái bật ra đầu tiên. Không có đáp án đúng, chỉ có đáp án thật. Phím tắt: ← / → (hoặc 1 / 2) để chọn nhanh, Backspace để lùi 1 cặp."));
 
     zone.appendChild(wrap);
     if (focusFirstOption) {
@@ -726,7 +726,7 @@
 
     wrap.appendChild(el("p", { className: "duel-count" }, "Hoàn thành " + state.pairs.length + " / " + state.pairs.length + " cặp"));
     wrap.appendChild(el("p", { className: "duel-q" },
-      "Trực giác của bạn đã xếp xong thứ tự. Bấm “Tiếp tục” để kiểm chứng bảng xếp hạng này."));
+      "Xếp xong rồi. Bấm “Tiếp tục” để kiểm chứng bảng xếp hạng này."));
 
     var ol = el("ol", { className: "duel-ranking" });
     state.ranking.forEach(function (val, idx) {
@@ -839,7 +839,7 @@
 
     if (!rank.length) {
       list.appendChild(el("div", { className: "empty-note" },
-        "Chưa có bảng xếp hạng. Hãy hoàn thành bước 5 trước."));
+        "Chưa có bảng xếp hạng. Làm xong bước 5 trước đã."));
       return;
     }
 
@@ -863,7 +863,7 @@
         scheduleSave();
       });
 
-      var l2 = el("label", { "for": "act-" + i }, "Bài tập 100% — một điều phải khác đi, làm trong tuần này:");
+      var l2 = el("label", { "for": "act-" + i }, "Bài tập 100%: một điều phải khác đi, làm trong tuần này:");
       var inp = el("input", {
         type: "text",
         id: "act-" + i,
@@ -939,7 +939,7 @@
     if (diff.dropped.length) ul.appendChild(el("li", null, "Đã nhường chỗ: " + diff.dropped.join(", ") + "."));
     block.appendChild(ul);
     block.appendChild(el("p", { className: "echo-note" },
-      "Câu đáng hỏi: điều gì trong khoảng thời gian vừa qua đã đẩy những giá trị mới lên — và giá trị nào đã nhường chỗ vì bạn thực sự đổi ưu tiên, hay vì bạn đang lặng lẽ bỏ rơi nó?"));
+      "Câu đáng hỏi: thời gian qua có chuyện gì đã đẩy những giá trị mới lên? Còn giá trị đã nhường chỗ là do bạn đổi ưu tiên thật, hay do bạn đang lặng lẽ bỏ rơi nó?"));
     var clr = el("button", { type: "button", className: "btn btn-ghost btn-small" }, "Xóa lịch sử các lần làm trước");
     clr.addEventListener("click", function () {
       if (!window.confirm("Xóa lịch sử các lần làm trước trên trình duyệt này? Bản đồ hiện tại không bị ảnh hưởng.")) return;
@@ -969,9 +969,9 @@
 
     var hero = el("div", { className: "result-hero" });
     hero.appendChild(el("p", { className: "result-date" }, "Ngày lập: " + todayStr + " · Nhắc soi lại sau 24 giờ, hằng tháng và hằng năm"));
-    hero.appendChild(el("h4", null, "Top " + Math.min(LIMITS.topDefineCount, rank.length) + " giá trị dẫn đường của bạn"));
+    hero.appendChild(el("h4", null, "Top " + Math.min(LIMITS.topDefineCount, rank.length) + " giá trị của bạn"));
     hero.appendChild(el("p", null,
-      "Thứ tự này là thứ tự ưu tiên khi đời buộc bạn phải chọn — không phải mức độ “tốt xấu”." +
+      "Thứ tự này là thứ tự ưu tiên khi đời buộc bạn phải chọn, chẳng nói gì về “tốt xấu”." +
       (rank.length >= 2 ? " Giá trị xếp cuối bảng này vẫn là một phần cốt lõi của bạn." : "")));
     zone.appendChild(hero);
 
@@ -1007,15 +1007,15 @@
 
     if (state.antis.length) {
       var ab = el("div", { className: "result-block" });
-      ab.appendChild(el("h4", null, "Những điều bạn không chịu nổi — bản đồ ngược của giá trị"));
+      ab.appendChild(el("h4", null, "Những điều bạn không chịu nổi (bản đồ ngược của giá trị)"));
       var ul = el("ul");
       state.antis.forEach(function (a) { ul.appendChild(el("li", null, a)); });
       ab.appendChild(ul);
       var missed = Core.readAntis(state.antis, livedValues()).missed;
       if (missed.length) {
         ab.appendChild(el("p", { className: "echo-note" },
-          "Đọc ngược, vài điều trong số này chỉ về những giá trị không có trong bảng của bạn: " + missed.join(", ") +
-          ". Không bắt buộc phải thêm — nhưng đáng ngẫm trong 24 giờ tới xem mình có bỏ sót không."));
+          "Đọc ngược, vài điều trong số này chỉ về những giá trị chưa có trong bảng của bạn: " + missed.join(", ") +
+          ". Không bắt buộc phải thêm, nhưng nên ngẫm trong 24 giờ tới xem mình có bỏ sót không."));
       }
       zone.appendChild(ab);
     }
@@ -1023,9 +1023,9 @@
     var asp = state.selected.filter(function (v) { return state.classify[v] === "khat-vong"; });
     if (asp.length) {
       var aspB = el("div", { className: "result-block" });
-      aspB.appendChild(el("h4", null, "Giá trị khát vọng — để ngắm, chưa để dẫn đường"));
+      aspB.appendChild(el("h4", null, "Giá trị khát vọng (muốn có, chưa sống)"));
       aspB.appendChild(el("p", null,
-        asp.join(" · ") + ". Đây là hướng bạn muốn lớn lên tới, nhưng hiện tại chúng chưa điều khiển quyết định của bạn. Đừng để chúng che mất bảng giá trị thật ở trên."));
+        asp.join(" · ") + ". Đây là hướng bạn muốn lớn lên, nhưng hiện giờ chúng chưa điều khiển quyết định của bạn. Đừng để chúng che mất bảng giá trị thật ở trên."));
       zone.appendChild(aspB);
     }
 
@@ -1174,16 +1174,16 @@
       var timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
       var status = $("saveStatus");
       if (status && (!silent || manual)) {
-        status.textContent = "Đã tự lưu lúc " + timeStr + " trên trình duyệt này — đóng trang rồi quay lại sau vẫn tiếp tục được.";
+        status.textContent = "Đã tự lưu lúc " + timeStr + " trên trình duyệt này. Đóng trang rồi quay lại vẫn làm tiếp được.";
       } else if (status && silent) {
         status.textContent = "Đã tự lưu lúc " + timeStr + " trên trình duyệt này.";
       }
       if (manual) {
-        setMsg("Đã lưu lúc " + timeStr + ". Bạn có thể đóng trang và quay lại sau trên cùng trình duyệt và thiết bị này.", true);
+        setMsg("Đã lưu lúc " + timeStr + ". Bạn có thể đóng trang, sau này mở lại trên cùng trình duyệt và máy này để làm tiếp.", true);
       }
     } catch (e) {
       if (manual) {
-        setMsg("Trình duyệt đang chặn bộ nhớ cục bộ (localStorage). Hành trình vẫn hoạt động bình thường — hãy tải về hoặc sao chép bản tổng kết khi hoàn thành.");
+        setMsg("Trình duyệt đang chặn bộ nhớ cục bộ (localStorage). Bạn vẫn làm bài bình thường, chỉ cần nhớ tải về hoặc sao chép bản tổng kết khi làm xong.");
       }
     }
     saveListeners.forEach(function (fn) {
@@ -1256,13 +1256,13 @@
   function validateStep(n, allowOptionalSkip) {
     if (n === 1) {
       if (filledExpsCount() < LIMITS.minFilledExps) {
-        return "Hãy viết ít nhất " + LIMITS.minFilledExps + " trong 6 khoảnh khắc trước khi đi tiếp — viết cụ thể một chút (tối thiểu " + LIMITS.minExpChars + " ký tự mỗi ô). Đây là dữ liệu gốc cho mọi bước sau.";
+        return "Cần viết ít nhất " + LIMITS.minFilledExps + " trong 6 khoảnh khắc, mỗi ô tối thiểu " + LIMITS.minExpChars + " ký tự. Các bước sau đều dựa vào phần này.";
       }
       return "";
     }
     if (n === 2) {
       if (state.selected.length < LIMITS.minSelected) {
-        return "Hãy chọn ít nhất " + LIMITS.minSelected + " giá trị vang lên với bạn (hiện mới chọn " + state.selected.length + "). Chọn rộng tay — bước sau sẽ lọc.";
+        return "Chọn ít nhất " + LIMITS.minSelected + " giá trị thấy đúng với mình (mới chọn " + state.selected.length + "). Cứ chọn rộng tay, bước sau sẽ lọc.";
       }
       if (state.selected.length > LIMITS.maxSelected) {
         return "Tối đa " + LIMITS.maxSelected + " giá trị ở bước này thôi.";
@@ -1276,36 +1276,36 @@
       }
       var lived = livedValues().length;
       if (lived < LIMITS.minLived) {
-        return "Cần ít nhất " + LIMITS.minLived + " giá trị “đã sống” để xếp hạng. Nhìn lại các khát vọng của bạn: có giá trị nào bạn thực ra đã có bằng chứng trong đời rồi không?";
+        return "Cần ít nhất " + LIMITS.minLived + " giá trị “đã sống” để xếp hạng. Nhìn lại các khát vọng của bạn: có giá trị nào thật ra bạn đã có bằng chứng trong đời rồi không?";
       }
       if (lived > LIMITS.maxLived) {
-        return "Bạn có " + lived + " giá trị “đã sống” — hơi nhiều để so cặp (" + (lived * (lived - 1) / 2) + " cặp). Hãy chuyển bớt những giá trị kém trung tâm hơn sang “khát vọng” để còn tối đa " + LIMITS.maxLived + ".";
+        return "Bạn có " + lived + " giá trị “đã sống”, hơi nhiều để so cặp (" + (lived * (lived - 1) / 2) + " cặp). Chuyển bớt những giá trị ít trung tâm hơn sang “khát vọng” để còn tối đa " + LIMITS.maxLived + ".";
       }
       return "";
     }
     if (n === 4) {
       if (!state.antis.length && !antiSkipArmed && !allowOptionalSkip) {
         antiSkipArmed = true;
-        return "Chưa chọn điều nào. Bấm “Tiếp tục” lần nữa nếu bạn muốn bỏ qua — nhưng phần này thường cho manh mối rất mạnh đấy.";
+        return "Bạn chưa chọn điều nào. Muốn bỏ qua thì bấm “Tiếp tục” lần nữa, nhưng phần này thường cho manh mối rất rõ đấy.";
       }
       return "";
     }
     if (n === 5) {
       if (!state.pairs.length || state.pairIdx < state.pairs.length) {
         var remaining = Math.max(0, state.pairs.length - state.pairIdx);
-        return "Hãy so hết các cặp đã — còn " + remaining + " cặp. Chọn nhanh bằng trực giác thôi.";
+        return "Còn " + remaining + " cặp chưa so. Cứ chọn nhanh theo trực giác.";
       }
       return "";
     }
     if (n === 6) {
       var answered = Object.keys(state.verify).length;
       if (answered < Core.VERIFY_QUESTIONS.length) {
-        return "Trả lời cả " + Core.VERIFY_QUESTIONS.length + " câu kiểm chứng nhé (mới " + answered + "/" + Core.VERIFY_QUESTIONS.length + "). “Chưa chắc” cũng là một câu trả lời hợp lệ.";
+        return "Trả lời cả " + Core.VERIFY_QUESTIONS.length + " câu kiểm chứng nhé (mới " + answered + "/" + Core.VERIFY_QUESTIONS.length + "). “Chưa chắc” cũng là câu trả lời hợp lệ.";
       }
       var nos = Object.keys(state.verify).filter(function (k) { return state.verify[k] === false; }).length;
       if (nos >= 3 && !verifyWarned && !allowOptionalSkip) {
         verifyWarned = true;
-        return "Có " + nos + "/5 câu là “Chưa chắc” — dấu hiệu danh sách chưa thật. Bạn có thể bấm vào gợi ý từng câu để quay lại chỉnh, hoặc bấm “Tiếp tục” lần nữa để đi tiếp với danh sách hiện tại.";
+        return "Có " + nos + "/5 câu “Chưa chắc”, dấu hiệu danh sách chưa thật. Bấm vào gợi ý dưới từng câu để quay lại sửa, hoặc bấm “Tiếp tục” lần nữa để đi tiếp với danh sách hiện tại.";
       }
       return "";
     }
@@ -1316,7 +1316,7 @@
         return state.definitions[v] && state.definitions[v].def.trim().length >= LIMITS.minDefChars;
       }).length;
       if (doneDef < required) {
-        return "Hãy viết câu định nghĩa cho ít nhất " + required + " giá trị đầu (hiện " + doneDef + "). Một từ đơn độc rất dễ quên — câu của riêng bạn mới giữ nó sống.";
+        return "Viết câu định nghĩa cho ít nhất " + required + " giá trị đầu (mới có " + doneDef + "). Một từ đứng một mình rất dễ quên.";
       }
       return "";
     }
@@ -1324,7 +1324,7 @@
   }
 
   function confirmRestart() {
-    if (window.confirm("Bắt đầu lại sẽ xóa toàn bộ những gì bạn đã viết và chọn trong hành trình này trên trình duyệt này. (Lịch sử các bản đồ đã hoàn thành vẫn được giữ để lần sau so sánh.) Bạn chắc chắn chứ?")) {
+    if (window.confirm("Bắt đầu lại sẽ xóa hết những gì bạn đã viết và chọn trong lần làm này trên trình duyệt này. (Lịch sử các bản đồ đã làm xong vẫn được giữ để lần sau so sánh.) Bạn chắc chứ?")) {
       isRestarting = true;
       if (saveTimer) clearTimeout(saveTimer);
       try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
@@ -1363,7 +1363,7 @@
       data.history = loadHistory();
       downloadFile("tim-gia-tri-sao-luu-" + Core.formatIsoDate(new Date()) + ".json",
         JSON.stringify(data, null, 2), "application/json");
-      setMsg("Đã tải file sao lưu. Trên máy khác, mở trang này và bấm “Mở file sao lưu” để tiếp tục. File chứa toàn bộ những gì bạn đã viết — hãy giữ nó ở nơi riêng tư.", true);
+      setMsg("Đã tải file sao lưu. Trên máy khác, mở trang này và bấm “Mở file sao lưu” để làm tiếp. File chứa toàn bộ những gì bạn đã viết, nên cất ở chỗ riêng tư.", true);
     });
   }
   if (importBtn && importFile) {
@@ -1373,7 +1373,7 @@
       importFile.value = "";
       if (!f) return;
       if (f.size > 2 * 1024 * 1024) {
-        setMsg("File quá lớn — đây có vẻ không phải file sao lưu của trang này.");
+        setMsg("File quá lớn, có vẻ không phải file sao lưu của trang này.");
         return;
       }
       var reader = new FileReader();
@@ -1382,7 +1382,7 @@
         try { raw = JSON.parse(reader.result); } catch (e) {}
         var clean = Core.sanitizeSavedState(raw);
         if (!clean) {
-          setMsg("Không đọc được file này. Hãy chọn đúng file .json đã tải bằng nút “Sao lưu ra file”.");
+          setMsg("Không đọc được file này. Chọn đúng file .json đã tải bằng nút “Sao lưu ra file”.");
           return;
         }
         if (!window.confirm("Mở file sao lưu sẽ thay thế tiến trình hiện tại trên trình duyệt này. Tiếp tục?")) return;

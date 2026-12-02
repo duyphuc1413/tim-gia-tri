@@ -36,31 +36,31 @@
   var VERIFY_QUESTIONS = [
     {
       q: "Những giá trị này có khiến bạn thấy tốt về bản thân không?",
-      s: "Danh sách đúng thường đi kèm cảm giác nhẹ nhõm, “đúng là mình”.",
+      s: "Danh sách đúng thường làm bạn thấy nhẹ nhõm, kiểu “đúng là mình rồi”.",
       hintStep: 3,
       hintLabel: "Xem lại Bước 3 (Lọc giá trị thật)"
     },
     {
       q: "Bạn có tự hào về top 3 của mình không?",
-      s: "Nếu phải giấu top 3 đi, có thể chúng chưa phải giá trị thật — hoặc bạn đang sợ ánh nhìn của người khác hơn là sợ sống sai mình.",
+      s: "Nếu phải giấu top 3 đi thì có thể chúng chưa phải giá trị thật, hoặc bạn đang sợ ánh mắt người khác hơn sợ sống sai với mình.",
       hintStep: 5,
       hintLabel: "So lại thứ tự ở Bước 5"
     },
     {
       q: "Bạn có thoải mái kể chúng cho một người bạn tôn trọng không?",
-      s: "Không cần kể cho cả thế giới — chỉ cần không thấy xấu hổ khi nói ra trước người mình nể.",
+      s: "Không cần kể cho cả thế giới, chỉ cần không ngại nói ra trước người mình nể.",
       hintStep: 3,
       hintLabel: "Kiểm tra lại phân loại ở Bước 3"
     },
     {
       q: "Bạn có giữ chúng ngay cả khi mình là thiểu số không?",
-      s: "Giá trị thật là thứ bạn vẫn giữ khi nó làm bạn khác biệt, thậm chí tốn kém.",
+      s: "Giá trị thật là thứ bạn vẫn giữ kể cả khi nó làm bạn khác người, thậm chí tốn kém.",
       hintStep: 3,
       hintLabel: "Tách giá trị “nên có” ở Bước 3"
     },
     {
       q: "Đọc lại danh sách, bạn có thấy hào hứng không?",
-      s: "Nếu cảm giác là “nhạt”, phẳng lặng — đó là dấu hiệu nên quay lại bước 1 và 3.",
+      s: "Nếu thấy “nhạt”, chẳng gợn chút gì thì nên quay lại bước 1 và 3.",
       hintStep: 1,
       hintLabel: "Viết cụ thể hơn ở Bước 1"
     }
@@ -70,7 +70,7 @@
     { id: "exp-happy", label: "Khoảnh khắc hạnh phúc / tự hào nhất" },
     { id: "exp-regret", label: "Điều hối tiếc nhất" },
     { id: "exp-empty", label: "Lúc thất vọng / trống rỗng nhất" },
-    { id: "exp-flow", label: "Hoạt động quên thời gian" },
+    { id: "exp-flow", label: "Việc khiến tôi quên thời gian" },
     { id: "exp-admire", label: "Người tôi ngưỡng mộ" },
     { id: "exp-help", label: "Việc người khác hay nhờ tôi" }
   ];
@@ -360,11 +360,11 @@
     }
     var events = [
       { start: at(1), mins: 20, title: "Soi lại bản đồ giá trị (quy tắc 24 giờ)",
-        desc: "Đọc lại danh sách khi đầu óc đã nghỉ. Câu nào vẫn “đúng” khi bạn không cố nghĩ về nó?\n\nTop 5 hôm qua:\n" + top },
+        desc: "Đọc lại danh sách khi đầu óc đã nghỉ ngơi. Câu nào vẫn “đúng” khi bạn không cố nghĩ về nó?\n\nTop 5 hôm qua:\n" + top },
       { start: at(0, 1), mins: 60, title: "Soi lại giá trị hằng tháng (1 giờ)", rrule: "FREQ=MONTHLY;COUNT=12",
         desc: "Tháng qua mình đã sống giá trị nào, bằng việc gì cụ thể? Vi phạm ở đâu, vì sao? Có xung đột mới nào không?\n\nTop 5:\n" + top },
-      { start: at(0, 12), mins: 60, title: "Làm lại hành trình tìm giá trị (hằng năm)",
-        desc: "Làm lại từ Bước 1, không nhìn bảng cũ trước. Trang sẽ tự so bảng mới với bảng cũ." + (opts.url ? "\n\n" + opts.url : "") }
+      { start: at(0, 12), mins: 60, title: "Làm lại bài tìm giá trị (hằng năm)",
+        desc: "Làm lại từ Bước 1, đừng nhìn bảng cũ trước. Trang sẽ tự so bảng mới với bảng cũ." + (opts.url ? "\n\n" + opts.url : "") }
     ];
     var stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tim Gia Tri//VI", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
@@ -411,7 +411,7 @@
 
     if (aspirational.length) {
       lines.push("");
-      lines.push("GIÁ TRỊ KHÁT VỌNG (muốn hướng tới, chưa phải giá trị đang điều khiển tôi):");
+      lines.push("GIÁ TRỊ KHÁT VỌNG (muốn hướng tới, nhưng chưa điều khiển tôi):");
       lines.push("  " + aspirational.join(" · "));
     }
 
@@ -444,7 +444,7 @@
     lines.push("");
     lines.push("----------------------------------------");
     lines.push("Nhắc mình: soi lại sau 24 giờ, rồi hằng tháng và làm lại hằng năm.");
-    lines.push("Đừng hỏi “mình muốn trở thành người thế nào?” — hãy hỏi “đời mình đã chứng minh mình là người thế nào?”");
+    lines.push("Đừng hỏi “mình muốn trở thành người thế nào?”, hãy hỏi “đời mình đã chứng minh mình là người thế nào?”");
     return lines.join("\n");
   }
 
@@ -455,7 +455,7 @@
     if (!Array.isArray(rank) || rank.length < 2) return [];
     var last = rank[Math.min(rank.length, LIMITS.topDefineCount) - 1];
     return [
-      "Việc gì bạn đang làm mỗi tuần đang vi phạm “" + rank[0] + "” hoặc “" + rank[1] + "”?",
+      "Việc gì bạn làm hằng tuần đang vi phạm “" + rank[0] + "” hoặc “" + rank[1] + "”?",
       "“" + rank[0] + "” và “" + rank[1] + "” có đang triệt tiêu nhau trong cách bạn sống hiện tại không?",
       "Nếu chỉ nhượng bộ một chút ở “" + last + "” để cứu “" + rank[0] + "”, nhượng bộ đó trông thế nào?"
     ];
