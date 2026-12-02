@@ -397,8 +397,7 @@
     });
     foot.appendChild(ctaLink);
     foot.appendChild(el("span", { className: "pro-price-hint" },
-      "Chỉ " + Billing.formatVnd(Billing.PLANS.yearly.price) + "/năm (tiết kiệm " + Billing.yearlySavingsPercent() + "%) · hoặc " +
-      Billing.formatVnd(Billing.PLANS.lifetime.price) + " trọn đời (trả 1 lần)"));
+      "Chỉ " + Billing.formatVnd(Billing.PLANS.yearly.price) + "/năm (tiết kiệm " + Billing.yearlySavingsPercent() + "%)"));
     box.appendChild(foot);
     return box;
   }

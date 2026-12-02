@@ -21,18 +21,10 @@
     yearly: {
       id: "yearly",
       name: "Gói Năm",
-      price: 299000,
+      price: 790000,
       periodLabel: "/ năm",
       months: 12,
-      note: "Tính ra khoảng 25.000đ/tháng, đủ một vòng: check-in hằng tuần, soi lại hằng tháng và làm lại sau một năm."
-    },
-    lifetime: {
-      id: "lifetime",
-      name: "Gói Trọn Đời",
-      price: 499000,
-      periodLabel: "/ trả 1 lần",
-      months: 1200,
-      note: "Trả một lần, dùng vĩnh viễn mọi tính năng Pro, báo cáo AI và các bản cập nhật sau này."
+      note: "Tính ra khoảng 66.000đ/tháng, đủ một vòng: check-in hằng tuần, soi lại hằng tháng và làm lại sau một năm."
     }
   };
 

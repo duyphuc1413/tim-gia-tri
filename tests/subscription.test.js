@@ -75,11 +75,11 @@ describe("PayOS signatures & server-side plans", () => {
     assert.equal(code, 1795000000000456);
   });
 
-  it("enforces fixed monthly/yearly/lifetime server prices", async () => {
+  it("enforces fixed monthly/yearly server prices (no lifetime plan)", async () => {
     const payos = await loadShared("payos.js");
     assert.equal(payos.getPlan("monthly").amount, 99000);
-    assert.equal(payos.getPlan("yearly").amount, 299000);
-    assert.equal(payos.getPlan("lifetime").amount, 499000);
+    assert.equal(payos.getPlan("yearly").amount, 790000);
+    assert.equal(payos.getPlan("lifetime"), null);
     assert.equal(payos.getPlan("free"), null);
   });
 });
@@ -106,9 +106,9 @@ describe("Vietnamese phone normalization (Zalo ZNS & Supabase Auth)", () => {
 describe("Billing core & entitlement calculations", () => {
   it("formats VND and computes yearly savings", () => {
     assert.equal(Billing.formatVnd(99000), "99.000đ");
-    assert.equal(Billing.formatVnd(299000), "299.000đ");
+    assert.equal(Billing.formatVnd(790000), "790.000đ");
     assert.equal(Billing.formatVnd(499000), "499.000đ");
-    assert.equal(Billing.yearlySavingsPercent(), 74);
+    assert.equal(Billing.yearlySavingsPercent(), 33);
   });
 
   it("computes trial, paid, lifetime, expired, and anonymous states accurately", () => {
