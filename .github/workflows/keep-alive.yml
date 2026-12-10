@@ -28,8 +28,8 @@ jobs:
         run: |
           URL=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' assets/js/config.js | head -1)
           KEY=$(grep -oE 'sb_publishable_[A-Za-z0-9_]+' assets/js/config.js | head -1)
-          code=$(curl -sS -o /tmp/ping.txt -w "%{http_code}" \
-            "$URL/rest/v1/profiles?select=id&limit=1" \
+          code=$(curl -sS -o /tmp/ping.txt -w "%{http_code}" -X POST \
+            "$URL/rest/v1/rpc/ping" -H "Content-Type: application/json" -d '{}' \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
           echo "HTTP $code"; cat /tmp/ping.txt; echo
-          [ "$code" -lt 500 ]
+          [ "$code" -lt 300 ]

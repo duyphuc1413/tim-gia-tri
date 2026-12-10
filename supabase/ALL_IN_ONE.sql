@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Tìm Giá Trị — ALL_IN_ONE.sql (TỰ SINH, KHÔNG SỬA TAY)
--- Nối các file supabase/migrations theo thứ tự: 0001_init.sql, 0002_admin.sql, 0003_growth.sql, 0004_hardening.sql
+-- Nối các file supabase/migrations theo thứ tự: 0001_init.sql, 0002_admin.sql, 0003_growth.sql, 0004_hardening.sql, 0005_keepalive_ping.sql
 -- Sinh lại: node supabase/build-all-in-one.mjs
 -- Dùng để dán một lần vào Supabase SQL Editor cho dự án MỚI.
 -- =====================================================================
@@ -1567,3 +1567,19 @@ alter table public.journeys drop constraint if exists journeys_data_size;
 alter table public.journeys
   add constraint journeys_data_size
   check (pg_column_size(data) < 200000) not valid;
+
+
+-- =====================================================================
+-- >>> 0005_keepalive_ping.sql
+-- =====================================================================
+
+-- 0005: hàm ping nhẹ cho workflow giữ project hoạt động (không đọc dữ liệu người dùng).
+create or replace function public.ping()
+returns timestamptz
+language sql
+stable
+set search_path = public
+as $$ select now() $$;
+
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
