@@ -1,0 +1,35 @@
+name: Supabase Keep Alive
+
+# Gói Free của Supabase tự tạm dừng project khi khoảng 7 ngày không có hoạt động.
+# Mỗi ngày: bật lại nếu đang dừng, rồi chạy một truy vấn nhẹ để project luôn có hoạt động.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: mqjxqincygmmoylathcx
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bật lại project nếu đang tạm dừng
+        run: bash scripts/supabase-ensure-active.sh
+
+      - name: Truy vấn nhẹ vào database
+        run: |
+          URL=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' assets/js/config.js | head -1)
+          KEY=$(grep -oE 'sb_publishable_[A-Za-z0-9_]+' assets/js/config.js | head -1)
+          code=$(curl -sS -o /tmp/ping.txt -w "%{http_code}" \
+            "$URL/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "HTTP $code"; cat /tmp/ping.txt; echo
+          [ "$code" -lt 500 ]
