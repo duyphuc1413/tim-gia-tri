@@ -3,7 +3,7 @@
  * - Chỉ lưu tài nguyên cùng origin nằm trong danh sách cho phép (không lưu trang quản trị, không lưu API).
  * - Có bản mới: báo cho trang để hiện "Có bản mới · Tải lại".
  */
-const CACHE_NAME = "tim-gia-tri-v4";
+const CACHE_NAME = "tim-gia-tri-v5";
 const NETWORK_TIMEOUT_MS = 3000;
 
 const PRECACHE = [
@@ -16,6 +16,8 @@ const PRECACHE = [
   "./privacy.html",
   "./manifest.webmanifest",
   "./assets/css/style.css",
+  "./assets/fonts/be-vietnam-pro-400-latin.woff2",
+  "./assets/fonts/be-vietnam-pro-400-vietnamese.woff2",
   "./assets/js/config.js",
   "./assets/js/billing-core.js",
   "./assets/js/growth-core.js",
@@ -53,7 +55,7 @@ function isCacheable(url) {
   if (rel === "") return true;
   if (/^[a-z-]+\.html$/.test(rel)) return PRECACHE.indexOf("./" + rel) !== -1;
   if (rel === "manifest.webmanifest") return true;
-  return /^assets\/(css|js|img)\/[\w.-]+\.(css|js|png|svg|webp|jpg)$/.test(rel);
+  return /^assets\/(css|js|img|fonts)\/[\w.-]+\.(css|js|png|svg|webp|jpg|woff2)$/.test(rel);
 }
 
 self.addEventListener("install", (event) => {
