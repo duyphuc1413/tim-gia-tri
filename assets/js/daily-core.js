@@ -57,6 +57,73 @@
     return Math.floor(diff / 86400000);
   }
 
+  var DAY_MS = 86400000;
+  var DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+  function keyToUtc(key) {
+    var m = DATE_KEY_RE.exec(String(key || ""));
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function isDateKey(key) {
+    return !isNaN(keyToUtc(key));
+  }
+
+  /** Số ngày lịch giữa 2 dateKey (b - a), không bị lệch giờ mùa hè. */
+  function daysBetweenKeys(a, b) {
+    var ta = keyToUtc(a);
+    var tb = keyToUtc(b);
+    if (isNaN(ta) || isNaN(tb)) return NaN;
+    return Math.round((tb - ta) / DAY_MS);
+  }
+
+  /**
+   * Đọc giờ "HH:MM" (cho phép "H:MM" và "HH:MM:SS"). Giờ không hợp lệ thì dùng mặc định.
+   * Trả về { hour, minute, valid, text }.
+   */
+  function parseTimeValue(value, fallbackHour, fallbackMinute) {
+    var fh = typeof fallbackHour === "number" ? fallbackHour : 20;
+    var fm = typeof fallbackMinute === "number" ? fallbackMinute : 30;
+    var m = /^\s*(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*$/.exec(String(value == null ? "" : value));
+    var valid = false;
+    var hour = fh;
+    var minute = fm;
+    if (m) {
+      var h = Number(m[1]);
+      var mi = Number(m[2]);
+      if (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) {
+        hour = h;
+        minute = mi;
+        valid = true;
+      }
+    }
+    return { hour: hour, minute: minute, valid: valid, text: pad2(hour) + ":" + pad2(minute) };
+  }
+
+  /**
+   * Ngày bắt đầu thói quen của người dùng: sớm nhất trong (ngày đã lưu, ngày nhật ký đầu tiên, hôm nay).
+   */
+  function resolveStartKey(storedKey, logs, today) {
+    var candidates = [toDateKey(today instanceof Date ? today : new Date(today || Date.now()))];
+    if (isDateKey(storedKey)) candidates.push(storedKey);
+    if (Array.isArray(logs)) {
+      logs.forEach(function (l) {
+        if (l && isDateKey(l.dateKey)) candidates.push(l.dateKey);
+      });
+    }
+    candidates.sort();
+    return candidates[0];
+  }
+
+  /** Ngày thứ mấy trong chu kỳ (1..len) tính từ ngày bắt đầu của người dùng. */
+  function getCycleDay(startKey, date, len) {
+    var total = typeof len === "number" && len > 0 ? Math.floor(len) : DAILY_PROMPTS.length;
+    var diff = daysBetweenKeys(startKey, toDateKey(date instanceof Date ? date : new Date(date || Date.now())));
+    if (isNaN(diff) || diff < 0) diff = 0;
+    return (diff % total) + 1;
+  }
+
   function interpolate(text, ranking, antis) {
     var top1 = (ranking && ranking[0]) || "giá trị số 1 của bạn";
     var top2 = (ranking && ranking[1]) || "giá trị số 2 của bạn";
@@ -71,21 +138,38 @@
 
   /**
    * Lấy câu hỏi mỗi ngày theo chu kỳ 30 ngày, cá nhân hóa theo Top 5 & Anti-values.
+   * startKey (YYYY-MM-DD): ngày bắt đầu của người dùng, để «Ngày X/30» đếm từ hôm họ bắt đầu.
+   * Không có startKey thì quay về cách cũ (theo ngày trong năm).
    */
-  function getDailyPrompt(date, ranking, antis, offset) {
+  function getDailyPrompt(date, ranking, antis, offset, startKey) {
     var d = date instanceof Date ? date : new Date(date || Date.now());
-    var doy = dayOfYear(d);
-    var shift = typeof offset === "number" ? Math.floor(offset) : 0;
     var len = DAILY_PROMPTS.length;
-    var idx = ((doy - 1 + shift) % len + len) % len;
+    var base;
+    if (isDateKey(startKey)) {
+      base = getCycleDay(startKey, d, len) - 1;
+    } else {
+      base = ((dayOfYear(d) - 1) % len + len) % len;
+    }
+    var shift = typeof offset === "number" ? Math.floor(offset) : 0;
+    var idx = ((base + shift) % len + len) % len;
     var item = DAILY_PROMPTS[idx];
+    var question = interpolate(item.question, ranking, antis);
+    var focus = null;
+    (Array.isArray(ranking) ? ranking.slice(0, 5) : []).some(function (v) {
+      if (typeof v === "string" && v && question.indexOf(v) !== -1) {
+        focus = v;
+        return true;
+      }
+      return false;
+    });
     return {
       index: idx,
-      cycleDay: idx + 1,
+      cycleDay: base + 1,
       totalCycle: len,
       category: item.category,
-      question: interpolate(item.question, ranking, antis),
-      hint: interpolate(item.hint, ranking, antis)
+      question: question,
+      hint: interpolate(item.hint, ranking, antis),
+      focusValue: focus
     };
   }
 
@@ -155,6 +239,9 @@
     };
   }
 
+  // UID cố định: tải lại file với giờ khác thì lịch thay sự kiện cũ, không thêm sự kiện thứ hai
+  var DAILY_REMINDER_UID = "tgt-daily-reminder@timgiatri";
+
   function escapeIcsText(s) {
     return String(s || "")
       .replace(/\\/g, "\\\\")
@@ -168,34 +255,25 @@
    */
   function buildDailyReminderIcs(opts) {
     var o = opts && typeof opts === "object" ? opts : {};
-    var hour = Math.max(0, Math.min(23, Math.floor(Number(o.hour !== undefined ? o.hour : 20))));
-    var minute = Math.max(0, Math.min(59, Math.floor(Number(o.minute !== undefined ? o.minute : 30))));
+    var hNum = Number(o.hour);
+    var mNum = Number(o.minute);
+    var hour = (o.hour === undefined || o.hour === null || o.hour === "" || isNaN(hNum)) ? 20 : Math.max(0, Math.min(23, Math.floor(hNum)));
+    var minute = (o.minute === undefined || o.minute === null || o.minute === "" || isNaN(mNum)) ? 30 : Math.max(0, Math.min(59, Math.floor(mNum)));
     var start = o.startDate instanceof Date ? o.startDate : new Date();
     var topValues = Array.isArray(o.topValues) ? o.topValues.slice(0, 3) : [];
     var siteUrl = (typeof o.siteUrl === "string" && o.siteUrl.trim())
       ? o.siteUrl.replace(/\/+$/, "") + "/daily.html"
       : "https://duyphuc1413.github.io/tim-gia-tri/daily.html";
 
-    var dtStart =
-      start.getFullYear() +
-      pad2(start.getMonth() + 1) +
-      pad2(start.getDate()) +
-      "T" +
-      pad2(hour) +
-      pad2(minute) +
-      "00";
-
-    var endMinTotal = hour * 60 + minute + 10;
-    var endH = Math.floor(endMinTotal / 60) % 24;
-    var endM = endMinTotal % 60;
-    var dtEnd =
-      start.getFullYear() +
-      pad2(start.getMonth() + 1) +
-      pad2(start.getDate()) +
-      "T" +
-      pad2(endH) +
-      pad2(endM) +
-      "00";
+    function icsLocal(dt) {
+      return dt.getFullYear() + pad2(dt.getMonth() + 1) + pad2(dt.getDate()) +
+        "T" + pad2(dt.getHours()) + pad2(dt.getMinutes()) + "00";
+    }
+    var startAt = new Date(start.getFullYear(), start.getMonth(), start.getDate(), hour, minute, 0);
+    // Cộng 10 phút bằng Date để tự sang ngày hôm sau khi đặt giờ muộn (23:51 trở đi)
+    var endAt = new Date(startAt.getTime() + 10 * 60000);
+    var dtStart = icsLocal(startAt);
+    var dtEnd = icsLocal(endAt);
 
     var stamp =
       start.getUTCFullYear() +
@@ -206,6 +284,8 @@
       pad2(start.getUTCMinutes()) +
       pad2(start.getUTCSeconds()) +
       "Z";
+    // SEQUENCE tăng theo thời điểm tạo file: lịch hiểu đây là bản mới của cùng một sự kiện
+    var sequence = Math.max(0, Math.floor(start.getTime() / 60000));
 
     var summary = topValues.length
       ? "Tìm Giá Trị · 1 phút soi chiếu (" + topValues.join(" · ") + ")"
@@ -219,8 +299,10 @@
       "VERSION:2.0",
       "PRODID:-//TimGiaTri//Daily Reflection//VI",
       "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
       "BEGIN:VEVENT",
-      "UID:tgt-daily-" + dtStart + "@timgiatri",
+      "UID:" + DAILY_REMINDER_UID,
+      "SEQUENCE:" + sequence,
       "DTSTAMP:" + stamp,
       "DTSTART:" + dtStart,
       "DTEND:" + dtEnd,
@@ -239,9 +321,94 @@
     ].join("\r\n");
   }
 
+  function clampScore(n) {
+    var x = Math.round(Number(n));
+    if (!(x >= 1 && x <= 5)) return null;
+    return x;
+  }
+
+  /** Nhật ký của hôm qua (so với today), hoặc null. */
+  function getYesterdayEntry(logs, today) {
+    var now = today instanceof Date ? today : new Date(today || Date.now());
+    var yKey = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    if (!Array.isArray(logs)) return null;
+    for (var i = 0; i < logs.length; i++) {
+      var l = logs[i];
+      if (l && l.dateKey === yKey && typeof l.answer === "string" && l.answer.trim()) return l;
+    }
+    return null;
+  }
+
+  /**
+   * Tổng hợp điểm 1–5 theo từng giá trị trong Top 5 trong `days` ngày gần nhất (mặc định 30).
+   * Một ngày được tính cho giá trị X nếu nhật ký ngày đó ghi focusValue = X,
+   * hoặc (nhật ký cũ chưa có focusValue) câu hỏi có nhắc tới X.
+   * Trả về { days: [dateKey cũ→mới], series: [{ value, points: [{ dateKey, dayIndex, score }], avg, count }], overall }.
+   */
+  function summarizeValueScores(logs, ranking, today, days) {
+    var now = today instanceof Date ? today : new Date(today || Date.now());
+    var n = typeof days === "number" && days > 0 ? Math.floor(days) : 30;
+    var keys = [];
+    var indexOf = {};
+    for (var i = n - 1; i >= 0; i--) {
+      var k = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+      indexOf[k] = keys.length;
+      keys.push(k);
+    }
+    var top = (Array.isArray(ranking) ? ranking : [])
+      .filter(function (v) { return typeof v === "string" && v.trim(); })
+      .slice(0, 5);
+
+    // Mỗi ngày lấy một bản ghi (bản xuất hiện trước trong mảng là bản mới nhất)
+    var byDay = {};
+    (Array.isArray(logs) ? logs : []).forEach(function (l) {
+      if (!l || indexOf[l.dateKey] === undefined || byDay[l.dateKey]) return;
+      var sc = clampScore(l.score);
+      if (sc === null) return;
+      byDay[l.dateKey] = {
+        score: sc,
+        focus: typeof l.focusValue === "string" && l.focusValue ? l.focusValue : null,
+        question: String(l.question || "")
+      };
+    });
+
+    function average(points) {
+      var sum = 0;
+      points.forEach(function (p) { sum += p.score; });
+      return points.length ? Math.round((sum / points.length) * 10) / 10 : null;
+    }
+
+    var overallPts = [];
+    keys.forEach(function (k) {
+      if (byDay[k]) overallPts.push({ dateKey: k, dayIndex: indexOf[k], score: byDay[k].score });
+    });
+
+    var series = top.map(function (v) {
+      var pts = [];
+      keys.forEach(function (k) {
+        var e = byDay[k];
+        if (!e) return;
+        var hit = e.focus ? e.focus === v : e.question.indexOf(v) !== -1;
+        if (hit) pts.push({ dateKey: k, dayIndex: indexOf[k], score: e.score });
+      });
+      return { value: v, points: pts, avg: average(pts), count: pts.length };
+    });
+
+    return {
+      days: keys,
+      series: series,
+      overall: { points: overallPts, avg: average(overallPts), count: overallPts.length }
+    };
+  }
+
   return {
     DAILY_PROMPTS: DAILY_PROMPTS,
     toDateKey: toDateKey,
+    parseTimeValue: parseTimeValue,
+    resolveStartKey: resolveStartKey,
+    getCycleDay: getCycleDay,
+    getYesterdayEntry: getYesterdayEntry,
+    summarizeValueScores: summarizeValueScores,
     getDailyPrompt: getDailyPrompt,
     computeStreak: computeStreak,
     buildDailyReminderIcs: buildDailyReminderIcs

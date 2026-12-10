@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "../_shared/cors.js";
-import { verifyWebhookSignature } from "../_shared/payos.js";
+import { checkPaidWebhookMatch, verifyWebhookSignature } from "../_shared/payos.js";
 
 Deno.serve(async (req) => {
   if (req.method === "GET") {
@@ -45,15 +45,24 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true, test: true }, 200);
   }
 
-  // Chỉ kích hoạt Pro khi giao dịch báo thành công ("00")
+  const admin = createClient(supabaseUrl, serviceKey);
+
+  // Giao dịch không thành công: đánh dấu đơn đang chờ là 'cancelled', không kích hoạt Pro
   if (body.code !== "00" || data.code !== "00") {
+    const { error: cancelErr } = await admin
+      .from("orders")
+      .update({ status: "cancelled" })
+      .eq("order_code", orderCode)
+      .eq("status", "pending");
+    if (cancelErr) {
+      console.error("Cancel order error:", cancelErr);
+    }
     return jsonResponse({ ok: true, ignored: true }, 200);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey);
   const { data: order, error: fetchErr } = await admin
     .from("orders")
-    .select("order_code, amount, status")
+    .select("order_code, amount, status, payment_link_id")
     .eq("order_code", orderCode)
     .maybeSingle();
 
@@ -68,10 +77,22 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true, found: false }, 200);
   }
 
-  const paidAmount = Number(data.amount);
-  if (paidAmount < Number(order.amount)) {
-    console.error("Amount mismatch for orderCode:", orderCode, paidAmount, "expected:", order.amount);
-    return jsonResponse({ ok: true, amount_mismatch: true }, 200);
+  const match = checkPaidWebhookMatch(order, data);
+  if (!match.ok) {
+    console.error(
+      "PayOS webhook mismatch for orderCode:",
+      orderCode,
+      match.reason,
+      "paid:",
+      data.amount,
+      "expected:",
+      order.amount,
+      "linkId:",
+      data.paymentLinkId,
+      "expectedLinkId:",
+      order.payment_link_id
+    );
+    return jsonResponse({ ok: true, [match.reason as string]: true }, 200);
   }
 
   const { data: result, error: rpcErr } = await admin.rpc("apply_paid_order", {

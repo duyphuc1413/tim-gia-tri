@@ -32,7 +32,13 @@ export function getPlan(planId) {
  * Tạo orderCode là số nguyên dương an toàn (< Number.MAX_SAFE_INTEGER).
  * PayOS yêu cầu orderCode là số nguyên dương duy nhất cho mỗi giao dịch.
  */
-export function generateOrderCode(nowMs = Date.now(), rand = Math.random()) {
+export function secureRandomFraction() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] / 0x100000000;
+}
+
+export function generateOrderCode(nowMs = Date.now(), rand = secureRandomFraction()) {
   const suffix = Math.floor(Math.max(0, Math.min(0.999999, rand)) * 1000);
   return Math.floor(nowMs) * 1000 + suffix;
 }
@@ -128,4 +134,26 @@ export async function verifyWebhookSignature(data, signature, checksumKey) {
   const dataStr = buildWebhookDataString(data);
   const expected = await hmacSha256Hex(checksumKey, dataStr);
   return timingSafeEqualHex(expected, signature);
+}
+
+/**
+ * Đối chiếu dữ liệu webhook "thanh toán thành công" với đơn trong CSDL.
+ * - Số tiền phải là số hữu hạn và KHỚP CHÍNH XÁC với đơn.
+ * - Nếu đơn đã lưu payment_link_id thì webhook phải mang đúng paymentLinkId đó.
+ * Trả về { ok: true } hoặc { ok: false, reason }.
+ */
+export function checkPaidWebhookMatch(order, data) {
+  if (!order || !data || typeof data !== "object") return { ok: false, reason: "missing" };
+  const paidAmount = Number(data.amount);
+  const expected = Number(order.amount);
+  if (!Number.isFinite(paidAmount) || !Number.isFinite(expected) || paidAmount !== expected) {
+    return { ok: false, reason: "amount_mismatch" };
+  }
+  if (order.payment_link_id) {
+    const linkId = typeof data.paymentLinkId === "string" ? data.paymentLinkId : "";
+    if (linkId !== order.payment_link_id) {
+      return { ok: false, reason: "payment_link_mismatch" };
+    }
+  }
+  return { ok: true };
 }

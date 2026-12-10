@@ -14,9 +14,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Edge Functions đi qua Management API (HTTPS), không cần kết nối DB,
-  # nên tách riêng để lỗi mạng DB (IPv6) không chặn deploy function.
+  # Edge Functions đi qua Management API (HTTPS), không cần kết nối DB.
+  # Chạy sau migration (để bảng/hàm mới có trước), nhưng vẫn chạy kể cả khi migration lỗi mạng.
   functions:
+    needs: migrations
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

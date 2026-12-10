@@ -66,9 +66,13 @@
     return "+84" + digits;
   }
 
+  var DAY_MS = 86400000;
+  var HOUR_MS = 3600000;
+  var PENDING_ORDER_TTL_MS = 15 * 60 * 1000;
+
   /**
    * Tính trạng thái quyền Pro từ hồ sơ `profiles`.
-   * Trả về { status: 'anonymous'|'trial'|'paid'|'expired', isPro, isLifetime, daysLeft, expiresAt, label }.
+   * Trả về { status: 'anonymous'|'trial'|'paid'|'expired', isPro, daysLeft, hoursLeft, expiresAt, label }.
    */
   function computeEntitlement(profile, now) {
     var current = now instanceof Date ? now : new Date();
@@ -78,8 +82,8 @@
       return {
         status: "anonymous",
         isPro: false,
-        isLifetime: false,
         daysLeft: 0,
+        hoursLeft: 0,
         expiresAt: null,
         label: "Miễn phí (chưa đăng nhập)"
       };
@@ -91,24 +95,24 @@
     var trialMs = trialAt && !isNaN(trialAt.getTime()) ? trialAt.getTime() : -Infinity;
 
     if (paidMs > nowMs) {
-      var paidDays = Math.max(1, Math.ceil((paidMs - nowMs) / 86400000));
-      var isLifetime = paidDays > 3650;
+      var paidDays = Math.max(1, Math.ceil((paidMs - nowMs) / DAY_MS));
       return {
         status: "paid",
         isPro: true,
-        isLifetime: isLifetime,
         daysLeft: paidDays,
+        hoursLeft: Math.max(1, Math.ceil((paidMs - nowMs) / HOUR_MS)),
         expiresAt: paidAt,
-        label: isLifetime ? "Pro Trọn đời" : ("Pro · còn " + paidDays + " ngày")
+        label: "Pro · còn " + paidDays + " ngày"
       };
     }
 
     if (trialMs > nowMs) {
-      var trialDays = Math.max(1, Math.ceil((trialMs - nowMs) / 86400000));
+      var trialDays = Math.max(1, Math.ceil((trialMs - nowMs) / DAY_MS));
       return {
         status: "trial",
         isPro: true,
         daysLeft: trialDays,
+        hoursLeft: Math.max(1, Math.ceil((trialMs - nowMs) / HOUR_MS)),
         expiresAt: trialAt,
         label: "Dùng thử · còn " + trialDays + " ngày"
       };
@@ -118,9 +122,119 @@
       status: "expired",
       isPro: false,
       daysLeft: 0,
+      hoursLeft: 0,
       expiresAt: paidMs > trialMs && paidAt ? paidAt : trialAt,
       label: "Miễn phí (đã hết hạn Pro)"
     };
+  }
+
+  /** Khoá so sánh để biết trạng thái quyền có thực sự đổi hay không (tránh vẽ lại UI thừa). */
+  function entitlementKey(ent) {
+    if (!ent) return "none";
+    var exp = ent.expiresAt instanceof Date ? ent.expiresAt.getTime() : (ent.expiresAt ? new Date(ent.expiresAt).getTime() : 0);
+    return [ent.status, ent.isPro ? 1 : 0, ent.daysLeft || 0, exp || 0].join("|");
+  }
+
+  /** dd/mm (theo giờ máy người dùng). */
+  function formatDayMonth(d) {
+    var dt = d instanceof Date ? d : new Date(d);
+    if (isNaN(dt.getTime())) return "";
+    var dd = String(dt.getDate());
+    var mm = String(dt.getMonth() + 1);
+    return (dd.length < 2 ? "0" + dd : dd) + "/" + (mm.length < 2 ? "0" + mm : mm);
+  }
+
+  /**
+   * Huy hiệu tài khoản trên thanh điều hướng.
+   * Trả về { text, status } — status: '' | 'free' | 'trial' | 'pro' | 'urgent' | 'expired'.
+   */
+  function navBadge(configured, user, ent, now) {
+    if (!configured) return { text: "Gói Pro", status: "" };
+    if (!user) return { text: "Đăng nhập · Pro", status: "" };
+    var e = ent || computeEntitlement(null, now);
+    if (e.status === "trial") {
+      if (e.daysLeft <= 1) {
+        return { text: "Còn " + (e.hoursLeft || 1) + " giờ · Gia hạn", status: "urgent" };
+      }
+      return { text: "Dùng thử (" + e.daysLeft + " ngày)", status: "trial" };
+    }
+    if (e.status === "paid") {
+      if (e.daysLeft <= 7) return { text: "Còn " + e.daysLeft + " ngày · Gia hạn", status: "urgent" };
+      return { text: "Tài khoản · Pro", status: "pro" };
+    }
+    if (e.status === "expired") return { text: "Gia hạn Pro", status: "expired" };
+    return { text: "Tài khoản", status: "free" };
+  }
+
+  function planLabel(plan) {
+    if (PLANS[plan]) return PLANS[plan].name;
+    if (plan === "lifetime") return "Gói Trọn đời (cũ)";
+    return "Gói " + String(plan || "khác");
+  }
+
+  /**
+   * Cách hiển thị một đơn thanh toán.
+   * Trả về { planLabel, statusKey, statusLabel, canResume }.
+   */
+  function describeOrder(order, now) {
+    var o = order || {};
+    var nowMs = (now instanceof Date ? now : new Date()).getTime();
+    var created = o.created_at ? new Date(o.created_at).getTime() : NaN;
+    var status = String(o.status || "");
+    var out = { planLabel: planLabel(o.plan), statusKey: status, statusLabel: status, canResume: false };
+    if (status === "paid") {
+      out.statusLabel = "Đã thanh toán";
+    } else if (status === "cancelled") {
+      out.statusLabel = "Đã hủy";
+    } else if (status === "expired") {
+      out.statusLabel = "Hết hạn";
+    } else if (status === "pending") {
+      var fresh = !isNaN(created) && nowMs - created < PENDING_ORDER_TTL_MS;
+      if (fresh) {
+        out.statusLabel = "Chờ thanh toán";
+        out.canResume = typeof o.checkout_url === "string" && /^https:\/\//.test(o.checkout_url);
+      } else {
+        out.statusKey = "expired";
+        out.statusLabel = "Hết hạn";
+      }
+    } else if (!status) {
+      out.statusLabel = "Không rõ";
+    }
+    return out;
+  }
+
+  /**
+   * So bản trên đám mây với lần đồng bộ cuối của máy này.
+   * 'cloud-newer' khi thiết bị khác đã lưu sau lần đồng bộ cuối; 'same' khi khớp; 'unknown' khi thiếu dữ liệu.
+   */
+  function compareCloudVersion(cloudUpdatedAt, lastSyncedAt) {
+    var c = cloudUpdatedAt ? new Date(cloudUpdatedAt).getTime() : NaN;
+    var l = lastSyncedAt ? new Date(lastSyncedAt).getTime() : NaN;
+    if (isNaN(c)) return "unknown";
+    if (isNaN(l)) return "unknown";
+    return c - l > 1000 ? "cloud-newer" : "same";
+  }
+
+  /**
+   * Bài trên máy (localStorage) thuộc về ai so với người đang đăng nhập.
+   * 'claim' (chưa có chủ, gắn cho người này) | 'mine' | 'foreign' (của tài khoản khác) | 'empty'.
+   */
+  function localOwnership(ownerUid, uid, hasLocalData) {
+    if (!uid) return "empty";
+    if (!ownerUid) return hasLocalData ? "claim" : "mine";
+    if (ownerUid === uid) return "mine";
+    return hasLocalData ? "foreign" : "claim";
+  }
+
+  /** Khoá nhẹ giữa các tab: trả về true nếu được phép giữ khoá. */
+  function canTakeSyncLock(lockRaw, ownerTag, now, ttlMs) {
+    if (!lockRaw) return true;
+    var parts = String(lockRaw).split("|");
+    var ts = Number(parts[0]);
+    var who = parts[1] || "";
+    if (who === ownerTag) return true;
+    var nowMs = (now instanceof Date ? now : new Date()).getTime();
+    return !(ts > 0 && nowMs - ts < (ttlMs || 15000));
   }
 
   function sanitizeGoals(raw) {
@@ -151,6 +265,15 @@
     yearlySavingsPercent: yearlySavingsPercent,
     normalizeVnPhoneClient: normalizeVnPhoneClient,
     computeEntitlement: computeEntitlement,
+    entitlementKey: entitlementKey,
+    formatDayMonth: formatDayMonth,
+    navBadge: navBadge,
+    planLabel: planLabel,
+    describeOrder: describeOrder,
+    compareCloudVersion: compareCloudVersion,
+    localOwnership: localOwnership,
+    canTakeSyncLock: canTakeSyncLock,
+    PENDING_ORDER_TTL_MS: PENDING_ORDER_TTL_MS,
     sanitizeGoals: sanitizeGoals
   };
 });

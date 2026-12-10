@@ -1,17 +1,35 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Câu hỏi mỗi ngày &amp; Lịch nhắc · Tìm Giá Trị</title>
-  <meta name="description" content="30 câu hỏi, mỗi ngày một câu, trả lời trong 1 phút, đặt theo Top 5 giá trị cốt lõi của bạn. Có đếm chuỗi ngày liên tiếp và lịch nhắc hằng ngày." />
-  <meta name="theme-color" content="#A93226" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Noto+Serif:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#faf8f3" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" />
+<title>Câu hỏi mỗi ngày &amp; Lịch nhắc · Tìm Giá Trị</title>
+<meta name="description" content="30 câu hỏi, mỗi ngày một câu, trả lời trong 1 phút, đặt theo Top 5 giá trị cốt lõi của bạn. Có đếm chuỗi ngày liên tiếp và lịch nhắc hằng ngày." />
+<link rel="canonical" href="https://duyphuc1413.github.io/tim-gia-tri/daily.html" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="vi_VN" />
+<meta property="og:site_name" content="Tìm Giá Trị" />
+<meta property="og:title" content="Câu hỏi 1 phút mỗi ngày · Tìm Giá Trị" />
+<meta property="og:description" content="Mỗi ngày một câu hỏi theo đúng Top 5 giá trị của bạn. Trả lời 1 phút, giữ chuỗi ngày và xem mình sống đúng giá trị tới đâu." />
+<meta property="og:url" content="https://duyphuc1413.github.io/tim-gia-tri/daily.html" />
+<meta property="og:image" content="https://duyphuc1413.github.io/tim-gia-tri/assets/img/og-cover.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Tìm Giá Trị: bài tự làm 7 bước tìm giá trị cốt lõi" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Câu hỏi 1 phút mỗi ngày · Tìm Giá Trị" />
+<meta name="twitter:description" content="Mỗi ngày một câu hỏi theo đúng Top 5 giá trị của bạn. Trả lời 1 phút, giữ chuỗi ngày và xem mình sống đúng giá trị tới đâu." />
+<meta name="twitter:image" content="https://duyphuc1413.github.io/tim-gia-tri/assets/img/og-cover.png" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23a93226'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,500;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body class="subpage">
 <nav class="site-nav" aria-label="Điều hướng chính">
@@ -33,7 +51,8 @@
   </header>
 
   <!-- Chuỗi ngày liên tiếp (Streak) -->
-  <section class="panel daily-streak-card" aria-label="Chuỗi ngày liên tiếp">
+  <section class="panel daily-streak-card" aria-labelledby="streakHeading">
+    <h2 id="streakHeading" class="visually-hidden">Chuỗi ngày liên tiếp</h2>
     <div class="streak-metrics">
       <div>
         <span class="streak-num" id="streakCurrent">0</span>
@@ -48,11 +67,11 @@
         <span class="streak-lbl">tổng ngày đã soi</span>
       </div>
     </div>
-    <div id="streakDots" class="streak-dots" aria-label="Hoạt động 14 ngày gần nhất"></div>
+    <ol id="streakDots" class="streak-dots" aria-label="14 ngày gần nhất"></ol>
   </section>
 
   <!-- Thẻ câu hỏi hôm nay -->
-  <section class="panel daily-prompt-card">
+  <section class="panel daily-prompt-card" aria-labelledby="dailyQuestion">
     <div class="daily-prompt-head">
       <p class="sec-tag" id="dailyPromptMeta">Ngày 1/30 · Sống đúng giá trị</p>
       <button type="button" class="btn btn-ghost btn-small" id="nextPromptBtn">Đổi câu hỏi khác</button>
@@ -62,6 +81,8 @@
 
     <div id="dailyTopValuesBar" class="daily-top-bar"></div>
 
+    <div id="dailyYesterday" class="daily-yesterday" hidden></div>
+
     <form id="dailyForm" class="account-form">
       <div class="field">
         <label for="dailyAnswer">Câu trả lời của bạn hôm nay (1 phút)</label>
@@ -69,8 +90,8 @@
       </div>
 
       <div class="daily-rating-row">
-        <span>Hôm nay bạn sống đúng giá trị tới đâu:</span>
-        <div id="dailyRatingPills" class="checkin-pills" role="radiogroup" aria-label="Điểm sống đúng giá trị hôm nay"></div>
+        <span id="dailyRatingLbl">Hôm nay bạn sống đúng giá trị tới đâu (1–5):</span>
+        <div id="dailyRatingPills" class="checkin-pills" role="radiogroup" aria-labelledby="dailyRatingLbl"></div>
       </div>
 
       <div class="growth-share-actions">
@@ -81,10 +102,18 @@
     </form>
   </section>
 
+  <!-- Điểm 1–5 theo từng giá trị trong 30 ngày -->
+  <section class="panel daily-trend-card" aria-labelledby="trendHeading">
+    <p class="sec-tag">30 ngày gần nhất</p>
+    <h2 id="trendHeading" class="panel-title">Bạn sống đúng từng giá trị tới đâu</h2>
+    <p class="intro">Mỗi chấm là điểm 1–5 của một ngày, đặt vào hàng của giá trị mà câu hỏi hôm đó nhắc tới.</p>
+    <div id="dailyValueChart" class="daily-trend"></div>
+  </section>
+
   <!-- Lịch nhắc hằng ngày -->
   <section class="panel daily-reminder-card">
     <p class="sec-tag">Lịch nhắc hằng ngày · Miễn phí</p>
-    <h3>Đặt giờ nhắc cố định để không quên</h3>
+    <h2 class="panel-title">Đặt giờ nhắc cố định để không quên</h2>
     <p class="intro">Chọn giờ bạn rảnh nhất, ví dụ 07:30 trước giờ làm hoặc 20:30 trước khi ngủ. Trên điện thoại, bạn thêm được vào <strong>Lịch iPhone / Google Calendar (.ics)</strong>, hoặc bật thông báo nếu đang dùng ứng dụng iOS / Android.</p>
 
     <div class="daily-time-presets">
@@ -97,7 +126,7 @@
       </label>
     </div>
 
-    <div class="growth-share-actions" style="margin-top:12px">
+    <div class="growth-share-actions daily-reminder-actions">
       <button type="button" class="btn btn-primary btn-small" id="downloadDailyIcsBtn">Tải lịch nhắc hằng ngày (.ics)</button>
       <button type="button" class="btn btn-ghost btn-small" id="enableNativeNotifBtn">Bật thông báo trên máy (ứng dụng iOS/Android)</button>
     </div>
@@ -106,7 +135,7 @@
 
   <!-- Nhật ký gần đây -->
   <section class="panel">
-    <h3>Nhật ký gần đây</h3>
+    <h2 class="panel-title">Nhật ký gần đây</h2>
     <div id="dailyHistoryList" class="daily-history-list">
       <p class="empty-note">Chưa ghi ngày nào. Bắt đầu từ hôm nay nhé!</p>
     </div>

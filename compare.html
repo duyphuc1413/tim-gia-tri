@@ -1,14 +1,35 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>So sánh giá trị 2 người · Tìm Giá Trị</title>
-  <meta name="description" content="So sánh giá trị cốt lõi của hai người (cặp đôi, bạn thân, đồng sáng lập): chỗ giống nhau, chỗ bù cho nhau và những ranh giới đỏ cần tôn trọng." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Noto+Serif:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/style.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#faf8f3" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" />
+<title>So sánh giá trị 2 người · Tìm Giá Trị</title>
+<meta name="description" content="So sánh giá trị cốt lõi của hai người (cặp đôi, bạn thân, đồng sáng lập): chỗ giống nhau, chỗ bù cho nhau và những ranh giới đỏ cần tôn trọng." />
+<link rel="canonical" href="https://duyphuc1413.github.io/tim-gia-tri/compare.html" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="vi_VN" />
+<meta property="og:site_name" content="Tìm Giá Trị" />
+<meta property="og:title" content="Mình vừa mời bạn so sánh giá trị cốt lõi" />
+<meta property="og:description" content="Làm bài 10 phút để xem hai người giống nhau ở đâu, bù cho nhau chỗ nào và cần tôn trọng ranh giới gì. Miễn phí, không cần tài khoản." />
+<meta property="og:url" content="https://duyphuc1413.github.io/tim-gia-tri/compare.html" />
+<meta property="og:image" content="https://duyphuc1413.github.io/tim-gia-tri/assets/img/og-cover.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Tìm Giá Trị: bài tự làm 7 bước tìm giá trị cốt lõi" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Mình vừa mời bạn so sánh giá trị cốt lõi" />
+<meta name="twitter:description" content="Làm bài 10 phút để xem hai người giống nhau ở đâu, bù cho nhau chỗ nào và cần tôn trọng ranh giới gì. Miễn phí, không cần tài khoản." />
+<meta name="twitter:image" content="https://duyphuc1413.github.io/tim-gia-tri/assets/img/og-cover.png" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23a93226'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,500;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body class="subpage">
 <nav class="site-nav" aria-label="Điều hướng chính">
@@ -29,17 +50,19 @@
     <p class="lede">Dành cho cặp đôi, vợ chồng, đồng sáng lập hoặc bạn thân. Dữ liệu so sánh nằm gọn trong đường link, không lưu lên máy chủ.</p>
   </header>
 
-  <section id="compareRoot" class="compare-root" aria-live="polite">
+  <p id="compareStatus" class="visually-hidden" role="status" aria-live="polite"></p>
+  <section id="compareRoot" class="compare-root" aria-label="Kết quả so sánh">
     <div class="panel">
       <p class="empty-note">Đang tải dữ liệu so sánh…</p>
     </div>
   </section>
 
   <section class="panel compare-manual-box">
-    <h3>Dán link mời so sánh của người kia</h3>
-    <p class="intro">Nhận được link mời (`compare.html#p=...`) qua tin nhắn thì dán vào ô dưới đây để mở Bản đồ giao thoa.</p>
+    <h2 class="panel-title">Dán link mời so sánh của người kia</h2>
+    <p class="intro">Nhận được link mời qua tin nhắn thì dán vào ô dưới đây để mở Bản đồ giao thoa.</p>
     <form id="pasteCompareForm" class="account-form inline-form">
-      <input id="pasteCompareInput" type="text" placeholder="Dán link mời so sánh hoặc mã sau dấu #p=…" required />
+      <label for="pasteCompareInput" class="visually-hidden">Link mời so sánh</label>
+      <input id="pasteCompareInput" type="text" inputmode="url" autocomplete="off" placeholder="Dán link mời so sánh hoặc mã sau dấu #p=…" required />
       <button type="submit" class="btn btn-primary btn-small">So sánh ngay</button>
     </form>
     <p id="pasteCompareMsg" class="account-msg" role="status"></p>
@@ -60,6 +83,7 @@
 <script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/data.js"></script>
 <script defer src="assets/js/growth-core.js"></script>
+<script defer src="assets/js/native-reminders.js"></script>
 <script defer src="assets/js/analytics.js"></script>
 <script defer src="assets/js/compare-page.js"></script>
 </body>

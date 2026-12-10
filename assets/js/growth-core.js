@@ -99,6 +99,18 @@
   }
 
   /**
+   * Khóa so khớp giá trị: bỏ dấu, không phân biệt hoa thường, gộp khoảng trắng.
+   * "Tự Do", "tự do " và "Tu do" đều thành "tu do".
+   */
+  function normalizeValueKey(value) {
+    var str = String(value == null ? "" : value).toLowerCase();
+    if (typeof str.normalize === "function") {
+      str = str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+    return str.replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+  }
+
+  /**
    * So sánh 2 hồ sơ giá trị (Cặp đôi / Đồng sáng lập / Bạn thân).
    * Trả về alignmentScore (0-100), shared, onlyA, onlyB, tensions, prompts.
    */
@@ -113,26 +125,42 @@
     var nameB = (profileB && profileB.name) ? profileB.name : "Bạn";
 
     var bPos = {};
-    bRank.forEach(function (v, idx) { bPos[v] = idx + 1; });
+    bRank.forEach(function (v, idx) {
+      var k = normalizeValueKey(v);
+      if (k && !bPos[k]) bPos[k] = idx + 1;
+    });
     var aPos = {};
-    aRank.forEach(function (v, idx) { aPos[v] = idx + 1; });
+    aRank.forEach(function (v, idx) {
+      var k = normalizeValueKey(v);
+      if (k && !aPos[k]) aPos[k] = idx + 1;
+    });
 
     var shared = [];
     var onlyA = [];
     var onlyB = [];
 
     aRank.forEach(function (v, idx) {
-      if (bPos[v]) {
-        shared.push({ value: v, rankA: idx + 1, rankB: bPos[v] });
+      var k = normalizeValueKey(v);
+      if (bPos[k]) {
+        shared.push({ value: v, valueB: bRank[bPos[k] - 1], rankA: idx + 1, rankB: bPos[k] });
       } else {
         onlyA.push({ value: v, rank: idx + 1 });
       }
     });
     bRank.forEach(function (v, idx) {
-      if (!aPos[v]) {
+      if (!aPos[normalizeValueKey(v)]) {
         onlyB.push({ value: v, rank: idx + 1 });
       }
     });
+
+    // Tra bảng ranh giới đỏ → nhóm giá trị, không phân biệt dấu/hoa thường
+    var mapByKey = {};
+    Object.keys(map).forEach(function (k) { mapByKey[normalizeValueKey(k)] = map[k]; });
+    function relatedOf(anti) {
+      var r = map[anti] || mapByKey[normalizeValueKey(anti)];
+      return Array.isArray(r) ? r : [];
+    }
+    function hasValue(pos, v) { return !!pos[normalizeValueKey(v)]; }
 
     // Tính chỉ số đồng điệu (0-100): kết hợp tỷ lệ trùng lặp có trọng số thứ hạng + độ gần thứ hạng
     var maxPossible = 0;
@@ -146,15 +174,16 @@
       earned += wA + wB;
     });
     // Cộng điểm nhẹ nếu anti-values trùng nhau (cùng ranh giới đỏ)
-    var sharedAntis = aAntis.filter(function (x) { return bAntis.indexOf(x) !== -1; });
+    var bAntiKeys = bAntis.map(normalizeValueKey);
+    var sharedAntis = aAntis.filter(function (x) { return bAntiKeys.indexOf(normalizeValueKey(x)) !== -1; });
     var basePct = maxPossible > 0 ? Math.round((earned / maxPossible) * 100) : 0;
     var alignmentScore = Math.min(100, basePct + sharedAntis.length * 6);
 
     // Phát hiện điểm cần lưu ý (ranh giới đỏ của người này vs bảng giá trị người kia)
     var tensions = [];
     aAntis.forEach(function (anti) {
-      var related = map[anti] || [];
-      var coveredByB = related.some(function (rv) { return !!bPos[rv]; });
+      var related = relatedOf(anti);
+      var coveredByB = related.some(function (rv) { return hasValue(bPos, rv); });
       if (related.length && !coveredByB) {
         tensions.push(
           nameA + " đặc biệt không chịu nổi “" + anti + "” (gắn với " + related.slice(0, 2).join(" / ") +
@@ -163,8 +192,8 @@
       }
     });
     bAntis.forEach(function (anti) {
-      var related = map[anti] || [];
-      var coveredByA = related.some(function (rv) { return !!aPos[rv]; });
+      var related = relatedOf(anti);
+      var coveredByA = related.some(function (rv) { return hasValue(aPos, rv); });
       if (related.length && !coveredByA) {
         tensions.push(
           nameB + " đặc biệt không chịu nổi “" + anti + "” (gắn với " + related.slice(0, 2).join(" / ") +
@@ -172,7 +201,7 @@
         );
       }
     });
-    if (aRank[0] && bRank[0] && aRank[0] !== bRank[0]) {
+    if (aRank[0] && bRank[0] && normalizeValueKey(aRank[0]) !== normalizeValueKey(bRank[0])) {
       tensions.unshift(
         "Ưu tiên số 1 khác nhau: " + nameA + " đặt “" + aRank[0] + "” lên đầu, còn " + nameB + " đặt “" + bRank[0] + "” lên đầu. Lúc phải quyết gấp, mỗi người sẽ kéo về phía ưu tiên số 1 của mình."
       );
@@ -247,6 +276,7 @@
   }
 
   return {
+    normalizeValueKey: normalizeValueKey,
     encodeCompareProfile: encodeCompareProfile,
     decodeCompareProfile: decodeCompareProfile,
     compareTwoProfiles: compareTwoProfiles,

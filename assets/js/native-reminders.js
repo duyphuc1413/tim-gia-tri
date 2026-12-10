@@ -16,8 +16,40 @@
     return window.Capacitor.Plugins.LocalNotifications || null;
   }
 
+  var updateToastShown = false;
+
+  /** Hiện thông báo nhỏ "Có bản mới · Tải lại" (không tự tải lại để khỏi mất chữ đang gõ). */
+  function showUpdateToast() {
+    if (updateToastShown || !document.body) return;
+    updateToastShown = true;
+    var box = document.createElement("div");
+    box.className = "sw-toast";
+    box.setAttribute("role", "status");
+    var text = document.createElement("span");
+    text.textContent = "Có bản mới";
+    var reload = document.createElement("button");
+    reload.type = "button";
+    reload.className = "sw-toast-btn";
+    reload.textContent = "Tải lại";
+    reload.addEventListener("click", function () { window.location.reload(); });
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "sw-toast-close";
+    close.setAttribute("aria-label", "Để sau");
+    close.textContent = "×";
+    close.addEventListener("click", function () {
+      if (box.parentNode) box.parentNode.removeChild(box);
+    });
+    box.appendChild(text);
+    box.appendChild(document.createTextNode(" · "));
+    box.appendChild(reload);
+    box.appendChild(close);
+    document.body.appendChild(box);
+  }
+
   /**
    * Đăng ký Service Worker cho PWA (tự bỏ qua nếu đang chạy trong file:// hoặc Capacitor native).
+   * Lần cài đầu tiên không hiện gì; chỉ khi đã có bản cũ điều khiển trang mà bản mới lên thì mới báo.
    */
   function registerPwa() {
     if (isNativeCapacitor()) return;
@@ -25,9 +57,25 @@
     if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
       return;
     }
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    var controlledAtLoad = !!navigator.serviceWorker.controller;
+    var hadController = controlledAtLoad;
+
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (hadController) showUpdateToast();
+      hadController = true;
     });
+    navigator.serviceWorker.addEventListener("message", function (event) {
+      var data = event && event.data;
+      if (data && data.type === "TGT_SW_UPDATED" && controlledAtLoad) {
+        showUpdateToast();
+      }
+    });
+
+    function doRegister() {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+    if (document.readyState === "complete") doRegister();
+    else window.addEventListener("load", doRegister);
   }
 
   /**

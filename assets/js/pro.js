@@ -1,12 +1,22 @@
 (function () {
   "use strict";
 
-  var CLOUD_ID_KEY = "tim-gia-tri-cloud-id";
+  var LEGACY_CLOUD_ID_KEY = "tim-gia-tri-cloud-id";
+  var CLOUD_MAP_PREFIX = "tgt-cloud:";
+  var SYNC_LOCK_PREFIX = "tgt-sync-lock:";
   var PENDING_COMPARE_KEY = "tgt-pending-compare";
+  var SYNC_LOCK_TTL_MS = 15000;
+
   var syncTimer = null;
-  var syncing = false;
-  var lastSyncedText = "";
+  var syncPromise = null;
+  var syncDirty = false;
+  var conflict = null; // { uid, jid, id, cloudUpdatedAt }
+  var lastStatus = { kind: "idle", text: "", action: null };
   var activeProTab = "ai";
+  var lastRenderSig = "";
+  var lastJourneyId = "";
+  var lastKnownUid = null;
+  var tabTag = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
   function el(tag, attrs, text) {
     var node = document.createElement(tag);
@@ -21,14 +31,74 @@
     return node;
   }
 
-  function getCloudId() {
-    try { return window.localStorage.getItem(CLOUD_ID_KEY) || ""; } catch (e) { return ""; }
-  }
-  function setCloudId(id) {
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function lsRemove(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+
+  /* ---------- Bản đồ cloud id: mỗi tài khoản, mỗi bài (journeyId) một id riêng ---------- */
+  function readCloudMap(uid) {
+    if (!uid) return {};
     try {
-      if (id) window.localStorage.setItem(CLOUD_ID_KEY, id);
-      else window.localStorage.removeItem(CLOUD_ID_KEY);
-    } catch (e) {}
+      var m = JSON.parse(lsGet(CLOUD_MAP_PREFIX + uid) || "{}");
+      return m && typeof m === "object" ? m : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function writeCloudMap(uid, map) {
+    if (!uid) return;
+    lsSet(CLOUD_MAP_PREFIX + uid, JSON.stringify(map || {}));
+  }
+  function getCloudEntry(uid, jid) {
+    if (!uid || !jid) return null;
+    var e = readCloudMap(uid)[jid];
+    if (typeof e === "string") return { id: e, syncedAt: "" };
+    return e && e.id ? e : null;
+  }
+  function setCloudEntry(uid, jid, entry) {
+    if (!uid || !jid) return;
+    var map = readCloudMap(uid);
+    map[jid] = { id: entry.id, syncedAt: entry.syncedAt || "" };
+    writeCloudMap(uid, map);
+  }
+  function removeCloudEntry(uid, jid) {
+    if (!uid || !jid) return;
+    var map = readCloudMap(uid);
+    if (map[jid]) {
+      delete map[jid];
+      writeCloudMap(uid, map);
+    }
+  }
+
+  function currentJourneyId() {
+    var App = window.TimGiaTriApp;
+    if (!App) return "";
+    try { return App.getState().journeyId || ""; } catch (e) { return ""; }
+  }
+
+  /* Khoá cloud id cũ (một id chung cho cả máy): chỉ nhận lại nếu đúng bài đang làm của tài khoản này. */
+  var legacyChecked = false;
+  function migrateLegacyCloudId(uid, jid) {
+    var Account = window.TGTAccount;
+    var legacy = lsGet(LEGACY_CLOUD_ID_KEY);
+    if (legacyChecked || !legacy || !Account || typeof Account.getJourneyCloud !== "function") {
+      legacyChecked = true;
+      return Promise.resolve();
+    }
+    legacyChecked = true;
+    if (getCloudEntry(uid, jid)) {
+      lsRemove(LEGACY_CLOUD_ID_KEY);
+      return Promise.resolve();
+    }
+    return Account.getJourneyCloud(legacy).then(function (row) {
+      if (row && row.data && row.data.journeyId && row.data.journeyId === jid) {
+        setCloudEntry(uid, jid, { id: row.id, syncedAt: row.updated_at });
+      }
+      lsRemove(LEGACY_CLOUD_ID_KEY);
+    }).catch(function () {
+      // Lỗi mạng: thử lại lần sau
+      legacyChecked = false;
+    });
   }
 
   function formatDateVi(iso) {
@@ -53,63 +123,309 @@
     return "Hành trình " + monthYear;
   }
 
-  function updateCloudStatusText(msg) {
-    lastSyncedText = msg;
-    var bar = document.getElementById("cloudSyncNote");
-    if (bar) bar.textContent = msg;
-    var proStatus = document.getElementById("proCloudStatus");
-    if (proStatus) proStatus.textContent = msg;
+  /* ---------- Trạng thái đồng bộ có màu: ok / saving / error / conflict / idle ---------- */
+  function paintStatus(node) {
+    if (!node) return;
+    node.textContent = "";
+    node.setAttribute("data-sync-state", lastStatus.kind);
+    if (!lastStatus.text) return;
+    node.appendChild(el("span", { className: "sync-dot", "aria-hidden": "true" }));
+    node.appendChild(el("span", null, lastStatus.text));
+    var a = lastStatus.action;
+    if (a && a.href) {
+      node.appendChild(document.createTextNode(" "));
+      node.appendChild(el("a", { className: "sync-action", href: a.href }, a.label));
+    } else if (a && typeof a.run === "function") {
+      node.appendChild(document.createTextNode(" "));
+      var b = el("button", { type: "button", className: "btn-link sync-action" }, a.label);
+      b.addEventListener("click", a.run);
+      node.appendChild(b);
+    }
+  }
+
+  function setSyncStatus(kind, text, action) {
+    lastStatus = { kind: kind, text: text || "", action: action || null };
+    paintStatus(document.getElementById("cloudSyncNote"));
+    paintStatus(document.getElementById("proCloudStatus"));
+  }
+
+  function timeNow() {
+    return new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function snapshotHasData(snap) {
+    return Object.keys(snap.exps || {}).length > 0 || (snap.selected && snap.selected.length > 0);
+  }
+
+  /* Có được đồng bộ không. Trả về { ok, uid, reason, action } */
+  function syncEligibility() {
+    var Account = window.TGTAccount;
+    var App = window.TimGiaTriApp;
+    if (!Account || !App) return { ok: false, reason: "Phần tài khoản chưa tải xong." };
+    var accState = Account.getState();
+    if (!accState.configured) return { ok: false, reason: "Trang chưa kết nối máy chủ, bài chỉ lưu trên máy này." };
+    if (!accState.user) return { ok: false, reason: "Bạn chưa đăng nhập nên bài chỉ lưu trên máy này.", action: { href: "account.html", label: "Đăng nhập" } };
+    if (!accState.entitlement.isPro) {
+      return { ok: false, reason: "Gói Pro đã hết hạn, gia hạn để đồng bộ.", action: { href: "account.html?plan=yearly&return=step8", label: "Gia hạn" } };
+    }
+    var uid = accState.user.id;
+    var local = Account.local;
+    if (local) {
+      var own = local.ownership();
+      if (own === "foreign") {
+        return { ok: false, uid: uid, reason: "Bài trên máy này đang thuộc tài khoản khác nên chưa đồng bộ lên tài khoản của bạn." };
+      }
+      if (own === "claim") local.setOwner(uid);
+    }
+    return { ok: true, uid: uid };
+  }
+
+  function isRlsError(err) {
+    if (!err) return false;
+    return err.code === "42501" || /row-level security|violates row level/i.test(err.message || "");
   }
 
   function syncNow(manual) {
     var Account = window.TGTAccount;
     var App = window.TimGiaTriApp;
-    if (!Account || !App) return Promise.resolve();
-    var accState = Account.getState();
-    if (!accState.configured || !accState.user || !accState.entitlement.isPro) {
+    var Billing = window.TimGiaTriBilling;
+    var elig = syncEligibility();
+    if (!elig.ok) {
+      if (manual) setSyncStatus("error", elig.reason, elig.action);
       return Promise.resolve();
     }
-    if (syncing) return Promise.resolve();
-
+    var uid = elig.uid;
     var snap = App.getState();
-    var hasData =
-      Object.keys(snap.exps || {}).length > 0 ||
-      (snap.selected && snap.selected.length > 0);
-    if (!hasData && !manual) return Promise.resolve();
+    var jid = snap.journeyId || "";
 
-    syncing = true;
-    updateCloudStatusText("Đang đồng bộ lên đám mây…");
+    if (conflict && conflict.uid === uid && conflict.jid === jid) {
+      showConflictBanner();
+      if (manual) setSyncStatus("conflict", "Có bản mới hơn từ thiết bị khác. Chọn bản muốn giữ ở khung phía trên.");
+      return Promise.resolve();
+    }
 
-    return Account.saveJourneyCloud(
-      getCloudId() || null,
-      buildJourneyTitle(snap),
-      snap,
-      snap.step === 8
-    ).then(function (row) {
-      if (row && row.id) setCloudId(row.id);
-      var t = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-      updateCloudStatusText("Đã đồng bộ đám mây lúc " + t + ".");
-    }).catch(function (err) {
-      if (manual) {
-        updateCloudStatusText("Chưa đồng bộ được: " + (err && err.message ? err.message : "lỗi kết nối."));
-      } else {
-        updateCloudStatusText("Đang lưu cục bộ (chưa đồng bộ đám mây).");
+    if (syncPromise) {
+      syncDirty = true;
+      if (manual) setSyncStatus("saving", "Đang lưu, phần bạn vừa sửa sẽ được lưu tiếp ngay sau đó.");
+      return syncPromise;
+    }
+
+    if (!snapshotHasData(snap)) {
+      if (manual) setSyncStatus("idle", "Bài còn trống, chưa có gì để lưu.");
+      return Promise.resolve();
+    }
+
+    var lockKey = SYNC_LOCK_PREFIX + uid + ":" + jid;
+    if (Billing && !Billing.canTakeSyncLock(lsGet(lockKey), tabTag, new Date(), SYNC_LOCK_TTL_MS)) {
+      if (manual) setSyncStatus("saving", "Một tab khác đang lưu bài này, trang sẽ thử lại sau vài giây.");
+      scheduleCloudSync(4000);
+      return Promise.resolve();
+    }
+    lsSet(lockKey, Date.now() + "|" + tabTag);
+
+    syncDirty = false;
+    setSyncStatus("saving", "Đang lưu lên đám mây…");
+
+    function save(cloudId) {
+      // Lấy bản mới nhất ngay lúc ghi
+      var data = App.getState();
+      return Account.saveJourneyCloud(cloudId, buildJourneyTitle(data), data, data.step === 8, uid);
+    }
+
+    syncPromise = migrateLegacyCloudId(uid, jid).then(function () {
+      var entry = getCloudEntry(uid, jid);
+      if (!entry) return save(null);
+      return Account.getJourneyMeta(entry.id).then(function (meta) {
+        if (!meta) {
+          removeCloudEntry(uid, jid);
+          return save(null);
+        }
+        if (Billing && Billing.compareCloudVersion(meta.updated_at, entry.syncedAt) === "cloud-newer") {
+          var c = new Error("conflict");
+          c.conflict = { uid: uid, jid: jid, id: entry.id, cloudUpdatedAt: meta.updated_at };
+          throw c;
+        }
+        return save(entry.id);
+      });
+    }).then(function (row) {
+      if (row && row.id) {
+        var curUid = Account.getState().user ? Account.getState().user.id : null;
+        if (curUid === uid) setCloudEntry(uid, jid, { id: row.id, syncedAt: row.updated_at });
       }
-    }).finally(function () {
-      syncing = false;
-    });
+      setSyncStatus("ok", "Đã lưu lên đám mây lúc " + timeNow() + ".");
+    }).catch(function (err) {
+      if (err && err.conflict) {
+        conflict = err.conflict;
+        syncDirty = false;
+        setSyncStatus("conflict", "Có bản mới hơn từ thiết bị khác. Chọn bản muốn giữ ở khung phía trên.");
+        showConflictBanner();
+        return;
+      }
+      if (isRlsError(err)) {
+        syncDirty = false;
+        setSyncStatus("error", "Gói Pro đã hết hạn, gia hạn để đồng bộ.", { href: "account.html?plan=yearly&return=step8", label: "Gia hạn" });
+        if (Account.refreshProfile) Account.refreshProfile();
+        return;
+      }
+      setSyncStatus("error",
+        "Chưa lưu lên đám mây được" + (err && err.message ? " (" + err.message + ")" : "") + ". Bài vẫn nằm an toàn trên máy này.",
+        { label: "Thử lại", run: function () { syncNow(true); } });
+    }).then(finish, finish);
+
+    function finish() {
+      var cur = lsGet(lockKey);
+      if (cur && cur.split("|")[1] === tabTag) lsRemove(lockKey);
+      syncPromise = null;
+      if (syncDirty) {
+        syncDirty = false;
+        scheduleCloudSync(600);
+      }
+    }
+    return syncPromise;
   }
 
-  function scheduleCloudSync() {
-    var Account = window.TGTAccount;
-    if (!Account) return;
-    var accState = Account.getState();
-    if (!accState.configured || !accState.user || !accState.entitlement.isPro) return;
+  function scheduleCloudSync(delay) {
+    var elig = syncEligibility();
+    if (!elig.ok) return;
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
       syncTimer = null;
       syncNow(false);
-    }, 1800);
+    }, typeof delay === "number" ? delay : 1800);
+  }
+
+  /* ---------- Khung thông báo phía trên bài (xung đột, bài của tài khoản khác…) ---------- */
+  function noticeMount() {
+    var existing = document.getElementById("tgtSyncNotice");
+    if (existing) return existing;
+    var anchor = document.getElementById("cloudRestoreBanner") || document.getElementById("cloudSyncNote");
+    if (!anchor || !anchor.parentNode) return null;
+    var box = el("div", { id: "tgtSyncNotice", className: "cloud-restore-banner tgt-notice", role: "status", "aria-live": "polite" });
+    box.hidden = true;
+    anchor.parentNode.insertBefore(box, anchor);
+    return box;
+  }
+
+  function hideNotice() {
+    var box = document.getElementById("tgtSyncNotice");
+    if (box) { box.hidden = true; box.textContent = ""; }
+  }
+
+  function showNotice(text, buttons) {
+    var box = noticeMount();
+    if (!box) return;
+    box.textContent = "";
+    box.appendChild(el("span", null, text));
+    var acts = el("span", { className: "tgt-notice-actions" });
+    buttons.forEach(function (b) {
+      var btn = el("button", { type: "button", className: "btn btn-small " + (b.primary ? "btn-primary" : "btn-ghost") }, b.label);
+      btn.addEventListener("click", b.run);
+      acts.appendChild(btn);
+    });
+    box.appendChild(acts);
+    box.hidden = false;
+  }
+
+  function showConflictBanner() {
+    if (!conflict) return;
+    var Account = window.TGTAccount;
+    var App = window.TimGiaTriApp;
+    var c = conflict;
+    showNotice(
+      "Có bản mới hơn từ thiết bị khác (lưu lúc " + formatDateVi(c.cloudUpdatedAt) + "). Bạn muốn giữ bản nào?",
+      [
+        {
+          label: "Tải bản mới về máy này",
+          primary: true,
+          run: function () {
+            setSyncStatus("saving", "Đang tải bản mới từ đám mây…");
+            Account.getJourneyCloud(c.id).then(function (row) {
+              if (!row || !row.data) throw new Error("Không tìm thấy bản trên đám mây.");
+              conflict = null;
+              hideNotice();
+              App.loadState(row.data, { noScroll: true });
+              setCloudEntry(c.uid, currentJourneyId() || c.jid, { id: row.id, syncedAt: row.updated_at });
+              setSyncStatus("ok", "Đã tải bản mới từ đám mây lúc " + timeNow() + ".");
+              if (App.getStep() === 8) renderProSection(true);
+            }).catch(function (err) {
+              setSyncStatus("error", "Chưa tải được bản mới" + (err && err.message ? " (" + err.message + ")" : "") + ".",
+                { label: "Thử lại", run: showConflictBanner });
+            });
+          }
+        },
+        {
+          label: "Giữ bản trên máy này",
+          run: function () {
+            setCloudEntry(c.uid, c.jid, { id: c.id, syncedAt: c.cloudUpdatedAt });
+            conflict = null;
+            hideNotice();
+            syncNow(true);
+          }
+        }
+      ]
+    );
+  }
+
+  function clearLocalJourneyAndReload() {
+    var Account = window.TGTAccount;
+    var App = window.TimGiaTriApp;
+    if (App && typeof App.clearLocal === "function") {
+      App.clearLocal();
+      return;
+    }
+    if (Account && Account.local) Account.local.clearJourney();
+    window.location.reload();
+  }
+
+  /* Đăng xuất: hỏi có xoá bài trên máy này không (mặc định giữ). */
+  function promptAfterSignOut(prevUid) {
+    var Account = window.TGTAccount;
+    if (!Account || !Account.local || !Account.local.hasJourney()) return;
+    if (Account.local.getOwner() !== prevUid) return;
+    showNotice("Bạn đã đăng xuất. Bài đang làm vẫn nằm trên máy này. Nếu đây là máy dùng chung, bạn nên xoá bài khỏi máy.", [
+      {
+        label: "Xoá bài khỏi máy này",
+        run: function () {
+          if (!window.confirm("Xoá bài đang làm và lịch sử bản đồ trên máy này? Bản đã lưu trên đám mây vẫn còn.")) return;
+          clearLocalJourneyAndReload();
+        }
+      },
+      { label: "Giữ lại", primary: true, run: hideNotice }
+    ]);
+  }
+
+  /* Người khác đăng nhập trên cùng máy: không tự đồng bộ bài của người trước. */
+  function checkLocalOwnership() {
+    var Account = window.TGTAccount;
+    if (!Account || !Account.local) return;
+    var st = Account.getState();
+    if (!st.user) return;
+    var own = Account.local.ownership();
+    if (own === "claim") {
+      Account.local.setOwner(st.user.id);
+      return;
+    }
+    if (own !== "foreign") return;
+    setSyncStatus("idle", "Bài trên máy này đang thuộc tài khoản khác nên chưa đồng bộ lên tài khoản của bạn.");
+    showNotice("Bài đang làm trên máy này được tạo khi một tài khoản khác đăng nhập. Trang chưa đồng bộ bài này lên tài khoản của bạn.", [
+      {
+        label: "Đưa bài này vào tài khoản của tôi",
+        primary: true,
+        run: function () {
+          Account.local.setOwner(st.user.id);
+          hideNotice();
+          syncNow(true);
+        }
+      },
+      {
+        label: "Xoá bài khỏi máy này",
+        run: function () {
+          if (!window.confirm("Xoá bài đang làm trên máy này? Bài trên đám mây của tài khoản kia vẫn còn.")) return;
+          clearLocalJourneyAndReload();
+        }
+      },
+      { label: "Để nguyên, không đồng bộ", run: hideNotice }
+    ]);
   }
 
   function escapeHtml(s) {
@@ -246,6 +562,12 @@
     // Nếu người dùng đến từ link mời so sánh, hiện lời nhắc quay lại xem ngay
     var pendingHash = "";
     try { pendingHash = window.sessionStorage.getItem(PENDING_COMPARE_KEY) || ""; } catch (e) {}
+    if (!pendingHash) {
+      try {
+        var v2 = JSON.parse(window.localStorage.getItem(PENDING_COMPARE_KEY + "-v2") || "null");
+        if (v2 && typeof v2.code === "string" && Number(v2.expiresAt) > Date.now()) pendingHash = v2.code;
+      } catch (e) {}
+    }
     if (pendingHash) {
       var banner = el("div", { className: "compare-return-banner" });
       banner.appendChild(el("span", null, "Có người bạn đang mời bạn so sánh giá trị."));
@@ -352,6 +674,10 @@
     var top1 = rank[0] || "giá trị #1";
     var top2 = rank[1] || "giá trị #2";
 
+    if (window.TGTAnalytics) {
+      window.TGTAnalytics.track("paywall_view", 8, { loggedIn: !!accState.user, status: accState.entitlement ? accState.entitlement.status : "anonymous" }, { once: true });
+    }
+
     var box = el("div", { className: "pro-upsell" });
     var head = el("div", { className: "pro-upsell-head" });
     head.appendChild(el("p", { className: "sec-tag" }, "Mở khóa bản đầy đủ · Tìm Giá Trị Pro"));
@@ -389,7 +715,7 @@
 
     var foot = el("div", { className: "pro-upsell-foot" });
     var ctaLabel = accState.user ? "Mở khóa Tìm Giá Trị Pro →" : "Dùng thử miễn phí 3 ngày →";
-    var ctaLink = el("a", { className: "btn btn-primary", href: "account.html" }, ctaLabel);
+    var ctaLink = el("a", { className: "btn btn-primary", href: "account.html?plan=yearly&return=step8" }, ctaLabel);
     ctaLink.addEventListener("click", function () {
       if (window.TGTAnalytics) {
         window.TGTAnalytics.track("pro_cta_click", 8, { loggedIn: !!accState.user });
@@ -834,7 +1160,12 @@
   }
 
   /* ---------- Render Bước 8: Viral Box + Pro Workspace ---------- */
-  function renderProSection() {
+  function renderSignature(accState) {
+    var ent = accState.entitlement || {};
+    return [accState.configured ? 1 : 0, accState.user ? accState.user.id : "", ent.status || "", ent.isPro ? 1 : 0].join("|");
+  }
+
+  function renderProSection(force) {
     var mount = document.getElementById("proResultMount");
     var Account = window.TGTAccount;
     var App = window.TimGiaTriApp;
@@ -842,8 +1173,13 @@
     var Core = window.TimGiaTriCore;
     if (!mount || !Account || !App || !Billing || !Core) return;
 
-    mount.textContent = "";
     var accState = Account.getState();
+    var sig = renderSignature(accState);
+    // Không dựng lại khi trạng thái tài khoản không đổi (tránh mất chữ đang gõ, tab đang mở)
+    if (!force && sig === lastRenderSig && mount.childNodes.length) return;
+    lastRenderSig = sig;
+
+    mount.textContent = "";
 
     // 1. Luôn hiển thị khối Chia sẻ ảnh & Mời so sánh 2 người (miễn phí cho mọi user)
     var shareBox = buildShareAndCompareBox(App, Core, accState);
@@ -855,20 +1191,22 @@
       return;
     }
 
-    // 3. Đang trong 3 ngày dùng thử / gói Pro / Trọn đời -> Pro Workspace 4 tab
+    // 3. Đang dùng thử / gói Pro -> Pro Workspace 4 tab
     var wrap = el("div", { className: "pro-workspace" });
 
     var bar = el("div", { className: "pro-toolbar" });
     var info = el("div");
     info.appendChild(el("strong", null, "Tìm Giá Trị Pro · " + accState.entitlement.label));
-    var statusP = el("p", { id: "proCloudStatus", className: "pro-status-note" },
-      lastSyncedText || "Bạn sửa gì, trang tự đồng bộ lên đám mây.");
+    var statusP = el("p", { id: "proCloudStatus", className: "pro-status-note cloud-sync-status" });
     info.appendChild(statusP);
     bar.appendChild(info);
 
     var btns = el("div", { className: "pro-toolbar-actions" });
     var syncBtn = el("button", { type: "button", className: "btn btn-ghost btn-small" }, "Lưu đám mây ngay");
-    syncBtn.addEventListener("click", function () { syncNow(true); });
+    syncBtn.addEventListener("click", function () {
+      syncBtn.disabled = true;
+      Promise.resolve(syncNow(true)).then(function () { syncBtn.disabled = false; }, function () { syncBtn.disabled = false; });
+    });
     var pdfBtn = el("button", { type: "button", className: "btn btn-primary btn-small" }, "Xuất báo cáo PDF A4");
     pdfBtn.addEventListener("click", openDesignedPdfReport);
     var accLink = el("a", { className: "btn btn-ghost btn-small", href: "account.html" }, "Lịch sử & Tài khoản");
@@ -917,86 +1255,202 @@
     wrap.appendChild(tabBody);
     renderActiveTab();
     mount.appendChild(wrap);
+
+    if (!lastStatus.text) {
+      var elig = syncEligibility();
+      if (elig.ok) setSyncStatus("idle", "Bạn sửa gì, trang tự lưu lên đám mây.");
+      else setSyncStatus("idle", elig.reason, elig.action);
+    } else {
+      paintStatus(statusP);
+    }
   }
 
   /* ---------- Khôi phục từ đám mây (?loadJourney= hoặc banner thiết bị mới) ---------- */
+  function stripLoadJourneyParam() {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has("loadJourney")) return;
+    params.delete("loadJourney");
+    var q = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (q ? "?" + q : "") + "#hanh-trinh");
+  }
+
+  function adoptCloudRow(row, uid) {
+    var Account = window.TGTAccount;
+    var App = window.TimGiaTriApp;
+    if (!App.loadState(row.data, { noScroll: true })) return false;
+    if (Account.local) Account.local.setOwner(uid);
+    var jid = currentJourneyId();
+    if (jid) setCloudEntry(uid, jid, { id: row.id, syncedAt: row.updated_at });
+    lastJourneyId = jid;
+    conflict = null;
+    hideNotice();
+    if (App.getStep() === 8) renderProSection(true);
+    return true;
+  }
+
+  var restoreRunForUid = "";
   function checkCloudRestore() {
     var Account = window.TGTAccount;
     var App = window.TimGiaTriApp;
     if (!Account || !App) return;
     var accState = Account.getState();
     if (!accState.configured || !accState.user) return;
+    var uid = accState.user.id;
+    if (restoreRunForUid === uid) return;
+    restoreRunForUid = uid;
 
     var params = new URLSearchParams(window.location.search);
     var requestedId = params.get("loadJourney");
 
-    Account.listJourneys().then(function (list) {
-      if (!list || !list.length) return;
-
-      if (requestedId) {
-        var found = list.find(function (j) { return j.id === requestedId; });
-        if (found && found.data) {
-          setCloudId(found.id);
-          App.loadState(found.data, { noScroll: false });
-          updateCloudStatusText("Đã mở bản lưu đám mây: " + (found.title || "") + ".");
+    if (requestedId) {
+      Account.getJourneyCloud(requestedId).then(function (row) {
+        if (!Account.getState().user || Account.getState().user.id !== uid) return;
+        stripLoadJourneyParam();
+        if (!row || !row.data) {
+          setSyncStatus("error", "Không tìm thấy bản lưu này trong tài khoản đang đăng nhập.");
+          return;
+        }
+        var snap = App.getState();
+        var sameJourney = row.data.journeyId && row.data.journeyId === snap.journeyId;
+        if (snapshotHasData(snap) && !sameJourney) {
+          var ok = window.confirm("Mở bản “" + (row.title || "Hành trình") + "” từ đám mây sẽ thay bài đang làm trên máy này. Phần chưa lưu lên đám mây sẽ mất. Tiếp tục?");
+          if (!ok) return;
+        }
+        if (adoptCloudRow(row, uid)) {
+          setSyncStatus("ok", "Đã mở bản lưu đám mây: " + (row.title || "") + ".");
           var wiz = document.getElementById("hanh-trinh");
           if (wiz && typeof wiz.scrollIntoView === "function") {
             wiz.scrollIntoView({ behavior: "smooth", block: "start" });
           }
-          if (window.history && typeof window.history.replaceState === "function") {
-            window.history.replaceState(null, "", window.location.pathname + "#hanh-trinh");
-          }
-          return;
         }
-      }
+      }).catch(function (err) {
+        restoreRunForUid = "";
+        setSyncStatus("error", "Chưa mở được bản lưu" + (err && err.message ? " (" + err.message + ")" : "") + ".",
+          { label: "Thử lại", run: checkCloudRestore });
+      });
+      return;
+    }
 
-      var snap = App.getState();
-      var localEmpty =
-        Object.keys(snap.exps || {}).length === 0 &&
-        (!snap.selected || snap.selected.length === 0);
-
+    Account.listJourneys().then(function (list) {
+      if (!list || !list.length) return;
+      if (!Account.getState().user || Account.getState().user.id !== uid) return;
       var banner = document.getElementById("cloudRestoreBanner");
       if (!banner) return;
       banner.textContent = "";
-
-      if (localEmpty) {
-        var latest = list[0];
-        banner.hidden = false;
-        banner.appendChild(el("span", null,
-          "Bạn có bản lưu trên đám mây (“" + (latest.title || "Hành trình trước") + "”, cập nhật " + formatDateVi(latest.updated_at) + ")."));
-        var restoreBtn = el("button", { type: "button", className: "btn btn-primary btn-small" }, "Khôi phục về máy này");
-        restoreBtn.addEventListener("click", function () {
-          setCloudId(latest.id);
-          App.loadState(latest.data, { noScroll: true });
-          banner.hidden = true;
-          updateCloudStatusText("Đã khôi phục từ đám mây.");
-        });
-        banner.appendChild(restoreBtn);
-      } else {
+      if (snapshotHasData(App.getState())) {
         banner.hidden = true;
+        return;
       }
-    }).catch(function () {});
+      var latest = list[0];
+      banner.hidden = false;
+      banner.appendChild(el("span", null,
+        "Bạn có bản lưu trên đám mây (“" + (latest.title || "Hành trình trước") + "”, cập nhật " + formatDateVi(latest.updated_at) + ")."));
+      var restoreBtn = el("button", { type: "button", className: "btn btn-primary btn-small" }, "Khôi phục về máy này");
+      restoreBtn.addEventListener("click", function () {
+        if (adoptCloudRow(latest, uid)) {
+          banner.hidden = true;
+          setSyncStatus("ok", "Đã khôi phục từ đám mây.");
+        }
+      });
+      banner.appendChild(restoreBtn);
+    }).catch(function () {
+      restoreRunForUid = "";
+    });
   }
 
-  function init() {
+  /* ---------- Bài được bắt đầu lại / nhập file / mở bản khác (app.js phát sự kiện) ---------- */
+  function onJourneyReset(e) {
+    var Account = window.TGTAccount;
+    var d = (e && e.detail) || {};
+    var st = Account ? Account.getState() : null;
+    var uid = st && st.user ? st.user.id : "";
+    if (d.reason === "restart" || d.reason === "import") {
+      if (uid) {
+        if (d.journeyId) removeCloudEntry(uid, d.journeyId);
+        if (lastJourneyId) removeCloudEntry(uid, lastJourneyId);
+        var nowJid = currentJourneyId();
+        if (nowJid) removeCloudEntry(uid, nowJid);
+      }
+      conflict = null;
+      hideNotice();
+      if (Account && Account.local) Account.local.setOwner(uid);
+      setSyncStatus("idle", uid ? "Bài mới, trang sẽ lưu thành một bản riêng trên đám mây." : "");
+    } else if (d.reason === "load") {
+      if (Account && Account.local && uid) Account.local.setOwner(uid);
+    }
+    lastJourneyId = currentJourneyId();
+  }
+
+  /* ---------- Khởi tạo: chạy đúng cả khi được nạp muộn (sau DOMContentLoaded) ---------- */
+  var booted = false;
+  var bootTries = 0;
+  function boot() {
+    if (booted) return;
     var Account = window.TGTAccount;
     var App = window.TimGiaTriApp;
-    if (!Account || !App) return;
+    if (!Account || !App) {
+      if (bootTries++ < 40) setTimeout(boot, 250);
+      return;
+    }
+    booted = true;
+    lastJourneyId = currentJourneyId();
+    lastKnownUid = Account.getState().user ? Account.getState().user.id : null;
 
-    App.onSave(function () { scheduleCloudSync(); });
+    window.addEventListener("tgt:journey-reset", onJourneyReset);
+
+    App.onSave(function (snap) {
+      if (snap && snap.journeyId && snap.journeyId !== lastJourneyId) {
+        // Bài đổi id mà không có sự kiện reset: coi như bài mới, không gắn vào bản cũ
+        lastJourneyId = snap.journeyId;
+      }
+      scheduleCloudSync();
+    });
     App.onStepChange(function (step) {
-      if (step === 8) renderProSection();
+      if (step === 8) renderProSection(true);
     });
 
-    Account.onChange(function () {
-      if (App.getStep() === 8) renderProSection();
+    Account.onChange(function (st) {
+      var uid = st.user ? st.user.id : null;
+      if (uid !== lastKnownUid) {
+        conflict = null;
+        lastStatus = { kind: "idle", text: "", action: null };
+        paintStatus(document.getElementById("cloudSyncNote"));
+      }
+      lastKnownUid = uid;
+      if (App.getStep() === 8) renderProSection(false);
     });
+
+    if (typeof Account.onAuthEvent === "function") {
+      Account.onAuthEvent(function (event, st, info) {
+        var prevUid = info ? info.prevUid : null;
+        var uid = info ? info.uid : null;
+        if (event === "SIGNED_OUT" && prevUid) {
+          restoreRunForUid = "";
+          promptAfterSignOut(prevUid);
+          return;
+        }
+        if (uid && prevUid !== uid) {
+          hideNotice();
+          checkLocalOwnership();
+          checkCloudRestore();
+        }
+      });
+    }
+
+    // Đang đứng sẵn ở Bước 8 khi Pro được nạp muộn: vẽ ngay
+    if (App.getStep() === 8) renderProSection(true);
 
     Account.ready().then(function () {
+      checkLocalOwnership();
       checkCloudRestore();
-      if (App.getStep() === 8) renderProSection();
+      if (App.getStep() === 8) renderProSection(false);
     });
   }
 
-  init();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
 })();

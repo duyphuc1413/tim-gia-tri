@@ -1,5 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse } from "../_shared/cors.js";
+import {
+  AI_LIMITS,
+  aiDailyLimit,
+  buildAnalysisPrompt,
+  sanitizeAnalysisPayload
+} from "../_shared/sanitize.js";
 
 interface AnalysisPayload {
   ranking?: string[];
@@ -65,48 +71,6 @@ function buildFallbackReport(input: AnalysisPayload): DeepReport {
   };
 }
 
-function buildPrompt(input: AnalysisPayload): string {
-  const rank = (input.ranking || []).slice(0, 5);
-  const antis = (input.antis || []).slice(0, 6);
-  const defs = input.definitions || {};
-  const exps = (input.experiences || []).slice(0, 6);
-
-  const rankText = rank
-    .map((v, i) => {
-      const d = defs[v] || {};
-      return `#${i + 1} ${v}${d.def ? ` — Định nghĩa: ${d.def}` : ""}${d.act ? ` — Hành động tuần này: ${d.act}` : ""}`;
-    })
-    .join("\n");
-
-  const expText = exps
-    .filter((e) => e && e.text)
-    .map((e) => `- ${e.label || "Khoảnh khắc"}: ${String(e.text).slice(0, 350)}`)
-    .join("\n");
-
-  return `Bạn là chuyên gia khai vấn (Life & Career Coach) người Việt Nam, sắc sảo, ấm áp, thực tế, không sáo rỗng.
-Dựa trên bảng giá trị cốt lõi thật của người dùng dưới đây, hãy viết một bản luận giải cá nhân hóa sâu sắc bằng tiếng Việt.
-
-TOP 5 GIÁ TRỊ CỐT LÕI:
-${rankText || "(chưa có)"}
-
-NHỮNG ĐIỀU KHÔNG CHỊU NỔI (ANTI-VALUES):
-${antis.join(", ") || "(chưa chọn)"}
-
-BẰNG CHỨNG SỐNG (BƯỚC 1):
-${expText || "(chưa ghi)"}
-
-Trả về DUY NHẤT JSON hợp lệ (không markdown fence) theo đúng schema:
-{
-  "headline": "Một câu định vị ngắn gọn, đắt giá (dưới 18 từ)",
-  "sections": [
-    { "title": "1. Bản sắc cốt lõi từ bằng chứng sống", "body": "3-4 câu phân tích sâu gắn trực tiếp với bằng chứng sống của họ" },
-    { "title": "2. Điểm căng nội tâm & điểm mù cần soi", "body": "3-4 câu chỉ ra xung đột tiềm ẩn giữa giá trị #1 và #2/#3" },
-    { "title": "3. Bẫy kiệt sức & môi trường phù hợp", "body": "3-4 câu nối anti-values với môi trường làm việc/quan hệ nên tránh và nên chọn" },
-    { "title": "4. Gợi ý thực hành đắt giá trong 30 ngày tới", "body": "3-4 câu cụ thể, đo được, bám sát định nghĩa của họ" }
-  ]
-}`;
-}
-
 function parseJsonReport(text: string): { headline: string; sections: ReportSection[] } | null {
   try {
     const cleaned = text.trim().replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
@@ -141,7 +105,10 @@ async function callGemini(prompt: string, apiKey: string): Promise<DeepReport | 
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.7,
-        responseMimeType: "application/json"
+        maxOutputTokens: AI_LIMITS.maxOutputTokens,
+        responseMimeType: "application/json",
+        // Gemini 2.5 Flash tính token "suy nghĩ" vào maxOutputTokens: tắt để không bị cắt cụt JSON
+        ...(model.startsWith("gemini-2.5-flash") ? { thinkingConfig: { thinkingBudget: 0 } } : {})
       }
     })
   });
@@ -170,6 +137,7 @@ async function callOpenAI(prompt: string, apiKey: string): Promise<DeepReport | 
     body: JSON.stringify({
       model,
       temperature: 0.7,
+      max_tokens: AI_LIMITS.maxOutputTokens,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: "Bạn là chuyên gia khai vấn giá trị cốt lõi người Việt Nam. Luôn trả về JSON hợp lệ." },
@@ -232,13 +200,29 @@ Deno.serve(async (req) => {
   const nowMs = Date.now();
   const paidMs = profile?.paid_until ? new Date(profile.paid_until).getTime() : 0;
   const trialMs = profile?.trial_ends_at ? new Date(profile.trial_ends_at).getTime() : 0;
-  if (paidMs <= nowMs && trialMs <= nowMs) {
+  const isPaid = paidMs > nowMs;
+  if (!isPaid && trialMs <= nowMs) {
     return jsonResponse({ error: "Tính năng này dành cho tài khoản Tìm Giá Trị Pro." }, 403, cors);
+  }
+
+  const declaredLen = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLen) && declaredLen > AI_LIMITS.maxBodyBytes) {
+    return jsonResponse({ error: "Dữ liệu gửi lên quá lớn. Vui lòng rút gọn nội dung rồi thử lại." }, 413, cors);
+  }
+
+  let rawText = "";
+  try {
+    rawText = await req.text();
+  } catch {
+    return jsonResponse({ error: "Dữ liệu không hợp lệ." }, 400, cors);
+  }
+  if (new TextEncoder().encode(rawText).length > AI_LIMITS.maxBodyBytes) {
+    return jsonResponse({ error: "Dữ liệu gửi lên quá lớn. Vui lòng rút gọn nội dung rồi thử lại." }, 413, cors);
   }
 
   let body: AnalysisPayload = {};
   try {
-    body = await req.json();
+    body = sanitizeAnalysisPayload(JSON.parse(rawText)) as AnalysisPayload;
   } catch {
     return jsonResponse({ error: "Dữ liệu không hợp lệ." }, 400, cors);
   }
@@ -247,9 +231,29 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Cần ít nhất 3 giá trị đã xếp hạng để phân tích." }, 400, cors);
   }
 
-  const prompt = buildPrompt(body);
   const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
   const openaiKey = Deno.env.get("OPENAI_API_KEY") || "";
+
+  // Giới hạn tần suất gọi AI (đếm trong 24 giờ, khóa theo user trong CSDL để chống gọi song song)
+  if (geminiKey || openaiKey) {
+    const limit = aiDailyLimit(isPaid);
+    const { data: quota, error: quotaErr } = await adminClient.rpc("consume_ai_quota", {
+      p_user_id: userData.user.id,
+      p_limit: limit
+    });
+    if (quotaErr) {
+      console.error("consume_ai_quota error:", quotaErr);
+      return jsonResponse({ error: "Hệ thống đang bận, bạn thử lại sau ít phút nhé." }, 503, cors);
+    }
+    if (!quota?.allowed) {
+      const msg = isPaid
+        ? `Bạn đã dùng hết ${limit} lượt luận giải AI trong 24 giờ qua. Hãy nghỉ ngơi một chút và quay lại sau nhé!`
+        : `Bản dùng thử có ${limit} lượt luận giải AI mỗi 24 giờ và bạn đã dùng hết. Quay lại sau, hoặc đăng ký gói Pro để có thêm lượt nhé!`;
+      return jsonResponse({ error: msg }, 429, cors);
+    }
+  }
+
+  const prompt = buildAnalysisPrompt(body);
 
   let report: DeepReport | null = null;
   if (geminiKey) {

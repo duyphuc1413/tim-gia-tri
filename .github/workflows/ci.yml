@@ -26,5 +26,8 @@ jobs:
             node --check "$f"
           done
 
+      - name: Check supabase/ALL_IN_ONE.sql matches migrations
+        run: node supabase/build-all-in-one.mjs --check
+
       - name: Run unit tests
         run: node --test tests/*.test.js

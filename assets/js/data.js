@@ -347,23 +347,41 @@
   }
 
   /**
+   * Cộng tháng mà không nhảy tháng: 31/01 + 1 tháng = 28/02 (hoặc 29/02), không phải 03/03.
+   */
+  function addMonthsClamped(date, months, hour) {
+    var y = date.getFullYear();
+    var m = date.getMonth() + months;
+    var last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(date.getDate(), last), hour || 0, 0, 0);
+  }
+
+  /**
    * Build a calendar file with 3 reminders at 20:00 local time:
    * 24h review, monthly review (12 times), and redo the journey after 1 year.
+   * Làm bài ngày 29–31: nhắc hằng tháng dời về ngày cuối tháng (BYMONTHDAY=-1)
+   * để tháng ngắn không bị bỏ qua hay nhảy sang tháng sau.
    */
   function buildIcs(opts) {
     var now = opts.now instanceof Date ? opts.now : new Date();
     var uid = opts.uid || String(now.getTime());
     var top = (Array.isArray(opts.ranking) ? opts.ranking : []).slice(0, LIMITS.topDefineCount)
       .map(function (v, i) { return (i + 1) + ". " + v; }).join("\n");
-    function at(days, months) {
-      return new Date(now.getFullYear(), now.getMonth() + (months || 0), now.getDate() + (days || 0), 20, 0, 0);
+    var monthlyStart;
+    var monthlyRule;
+    if (now.getDate() > 28) {
+      monthlyStart = new Date(now.getFullYear(), now.getMonth() + 2, 0, 20, 0, 0);
+      monthlyRule = "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=12";
+    } else {
+      monthlyStart = addMonthsClamped(now, 1, 20);
+      monthlyRule = "FREQ=MONTHLY;COUNT=12";
     }
     var events = [
-      { start: at(1), mins: 20, title: "Soi lại bản đồ giá trị (quy tắc 24 giờ)",
+      { start: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 20, 0, 0), mins: 20, title: "Soi lại bản đồ giá trị (quy tắc 24 giờ)",
         desc: "Đọc lại danh sách khi đầu óc đã nghỉ ngơi. Câu nào vẫn “đúng” khi bạn không cố nghĩ về nó?\n\nTop 5 hôm qua:\n" + top },
-      { start: at(0, 1), mins: 60, title: "Soi lại giá trị hằng tháng (1 giờ)", rrule: "FREQ=MONTHLY;COUNT=12",
+      { start: monthlyStart, mins: 60, title: "Soi lại giá trị hằng tháng (1 giờ)", rrule: monthlyRule,
         desc: "Tháng qua mình đã sống giá trị nào, bằng việc gì cụ thể? Vi phạm ở đâu, vì sao? Có xung đột mới nào không?\n\nTop 5:\n" + top },
-      { start: at(0, 12), mins: 60, title: "Làm lại bài tìm giá trị (hằng năm)",
+      { start: addMonthsClamped(now, 12, 20), mins: 60, title: "Làm lại bài tìm giá trị (hằng năm)",
         desc: "Làm lại từ Bước 1, đừng nhìn bảng cũ trước. Trang sẽ tự so bảng mới với bảng cũ." + (opts.url ? "\n\n" + opts.url : "") }
     ];
     var stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -649,7 +667,9 @@
     return {
       version: 2,
       journeyId: typeof raw.journeyId === "string" && /^[a-z0-9]{6,40}$/.test(raw.journeyId) ? raw.journeyId : "",
-      savedAt: typeof raw.savedAt === "string" ? raw.savedAt : null,
+      savedAt: typeof raw.savedAt === "string" && !isNaN(new Date(raw.savedAt).getTime()) ? raw.savedAt : null,
+      rev: typeof raw.rev === "number" && isFinite(raw.rev) && raw.rev >= 0 ? Math.floor(raw.rev) : 0,
+      cycleAsked: uniqueStrings(raw.cycleAsked).slice(0, 20),
       step: step,
       maxStepReached: maxStepReached,
       exps: exps,
@@ -670,7 +690,114 @@
     };
   }
 
+  /* --- Nhắc soi lại ngay trong trang (không cần tài khoản) --- */
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var REVIEW_TIERS = [1, 30, 365]; // số ngày: sau 24 giờ, rồi 30 ngày, rồi 365 ngày
+
+  /**
+   * Quyết định có hiện thẻ "soi lại" hay không.
+   * history: danh sách đã sanitize (lần làm xong gần nhất ở cuối).
+   * seen: { id, tier } mốc đã hiện/ẩn của lần làm đó (lưu trên trình duyệt).
+   * Trả về null hoặc { id, tier, days, top } với tier là 1, 2 hoặc 3.
+   */
+  function reviewNudge(history, seen, now) {
+    var list = Array.isArray(history) ? history : [];
+    if (!list.length) return null;
+    var last = list[list.length - 1];
+    if (!last || typeof last.date !== "string") return null;
+    var doneAt = new Date(last.date).getTime();
+    var nowMs = now instanceof Date ? now.getTime() : (typeof now === "number" ? now : Date.now());
+    if (isNaN(doneAt) || isNaN(nowMs) || nowMs < doneAt) return null;
+    var elapsed = nowMs - doneAt;
+    var tier = 0;
+    REVIEW_TIERS.forEach(function (days, i) {
+      if (elapsed >= days * DAY_MS) tier = i + 1;
+    });
+    if (!tier) return null;
+    var seenTier = seen && typeof seen === "object" && seen.id === last.id && typeof seen.tier === "number" ? seen.tier : 0;
+    if (tier <= seenTier) return null;
+    return {
+      id: last.id,
+      tier: tier,
+      days: Math.max(1, Math.floor(elapsed / DAY_MS)),
+      top: (Array.isArray(last.ranking) ? last.ranking : []).slice(0, LIMITS.topDefineCount)
+    };
+  }
+
+  /* --- Vòng lặp ưu tiên trong kết quả so cặp --- */
+  function pairKey(a, b) {
+    return a < b ? a + "\u001f" + b : b + "\u001f" + a;
+  }
+
+  /**
+   * Tìm vòng lặp kiểu A>B, B>C, C>A giữa ba giá trị liền hạng.
+   * Trả về cặp mập mờ nhất: cặp mà thứ hạng đang ngược với lựa chọn trực tiếp,
+   * ưu tiên hai giá trị đứng sát nhau và đứng cao hơn trong bảng.
+   * skip: danh sách khóa cặp đã hỏi lại (pairKey); vòng nào có cặp đã hỏi thì bỏ qua.
+   * Kết quả: null hoặc { cycle: [a, b, c], pair: [hạng trên, hạng dưới], key }.
+   */
+  function findPreferenceCycle(ranking, history, skip) {
+    var rank = Array.isArray(ranking) ? ranking : [];
+    if (rank.length < 3) return null;
+    var beats = {};
+    (Array.isArray(history) ? history : []).forEach(function (h) {
+      if (!h || !Array.isArray(h.pair) || h.pair.length !== 2) return;
+      var a = h.pair[0];
+      var b = h.pair[1];
+      if (h.winner !== a && h.winner !== b) return;
+      var loser = h.winner === a ? b : a;
+      beats[h.winner + "\u001f" + loser] = true;
+      delete beats[loser + "\u001f" + h.winner];
+    });
+    function wins(x, y) { return !!beats[x + "\u001f" + y]; }
+    var skipList = Array.isArray(skip) ? skip : [];
+    var best = null;
+    for (var i = 0; i + 2 < rank.length; i++) {
+      var a = rank[i], b = rank[i + 1], c = rank[i + 2];
+      var isCycle = (wins(a, b) && wins(b, c) && wins(c, a)) || (wins(b, a) && wins(c, b) && wins(a, c));
+      if (!isCycle) continue;
+      // Đã hỏi lại một cặp trong vòng này rồi thì thôi: vòng thật sự thì xếp kiểu nào cũng ngược một cặp
+      if (skipList.indexOf(pairKey(a, b)) >= 0 || skipList.indexOf(pairKey(b, c)) >= 0 || skipList.indexOf(pairKey(a, c)) >= 0) continue;
+      var tri = [a, b, c];
+      for (var x = 0; x < 3; x++) {
+        for (var y = x + 1; y < 3; y++) {
+          var hi = tri[x];
+          var lo = tri[y];
+          if (!wins(lo, hi)) continue; // thứ hạng khớp lựa chọn trực tiếp
+          var key = pairKey(hi, lo);
+          var gap = y - x;
+          var top = i + x;
+          if (!best || gap < best.gap || (gap === best.gap && top < best.top)) {
+            best = { cycle: tri.slice(), pair: [hi, lo], key: key, gap: gap, top: top };
+          }
+        }
+      }
+    }
+    if (!best) return null;
+    return { cycle: best.cycle, pair: best.pair, key: best.key };
+  }
+
+  /**
+   * Cập nhật thứ hạng theo câu trả lời phân định: nếu người thắng đang đứng dưới
+   * người thua thì đưa lên ngay trên người thua; các giá trị khác giữ nguyên thứ tự.
+   */
+  function applyHeadToHead(ranking, winner, loser) {
+    var rank = Array.isArray(ranking) ? ranking.slice() : [];
+    var wi = rank.indexOf(winner);
+    var li = rank.indexOf(loser);
+    if (wi < 0 || li < 0 || wi < li) return rank;
+    rank.splice(wi, 1);
+    rank.splice(li, 0, winner);
+    return rank;
+  }
+
   return {
+    pairKey: pairKey,
+    findPreferenceCycle: findPreferenceCycle,
+    applyHeadToHead: applyHeadToHead,
+    reviewNudge: reviewNudge,
+    REVIEW_TIERS: REVIEW_TIERS,
+    addMonthsClamped: addMonthsClamped,
     VALUES: VALUES,
     ANTIS: ANTIS,
     CLASS_OPTIONS: CLASS_OPTIONS,

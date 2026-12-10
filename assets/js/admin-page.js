@@ -677,11 +677,7 @@
 
       if (!Account.isAdmin()) {
         $("gateTitle").textContent = "Tài khoản chưa có quyền quản trị";
-        $("gateDesc").textContent = "Bạn đang đăng nhập với " + (accState.user.email || accState.user.phone || "tài khoản thường") + ", nhưng tài khoản này chưa được cấp quyền admin.";
-        if (accState.user.email) {
-          $("gateSqlCode").textContent = "update public.profiles set role = 'admin' where email = '" + accState.user.email + "';";
-        }
-        $("gateSqlHint").hidden = false;
+        $("gateDesc").textContent = "Bạn đang đăng nhập với " + (accState.user.email || accState.user.phone || "tài khoản thường") + ", nhưng tài khoản này chưa được cấp quyền admin. Nếu bạn là chủ hệ thống, hãy xem hướng dẫn cấp quyền quản trị trong tài liệu cài đặt (docs/SETUP-SUBSCRIPTION.md) rồi bấm thử lại.";
         $("gateRetryBtn").hidden = false;
         return;
       }

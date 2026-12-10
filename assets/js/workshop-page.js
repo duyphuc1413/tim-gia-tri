@@ -28,8 +28,14 @@
         return;
       }
 
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        msg.textContent = "Máy bạn đang mất mạng. Kết nối lại rồi bấm gửi lần nữa nhé.";
+        return;
+      }
+
       btn.disabled = true;
       msg.textContent = "Đang gửi yêu cầu…";
+      var friendly = false;
 
       window.fetch(url + "/rest/v1/rpc/submit_workshop_lead", {
         method: "POST",
@@ -46,14 +52,22 @@
           p_note: note
         })
       }).then(function (res) {
-        if (!res.ok) throw new Error("Chưa gửi được. Bạn kiểm tra lại email nhé.");
+        if (!res.ok) {
+          friendly = true;
+          throw new Error(res.status >= 500
+            ? "Máy chủ đang bận. Bạn thử lại sau ít phút nhé."
+            : "Chưa gửi được. Bạn kiểm tra lại email và thử lại nhé.");
+        }
         form.reset();
         msg.textContent = "Đã nhận! Chúng tôi sẽ trả lời qua email " + email + " trong vòng 24 giờ.";
         if (window.TGTAnalytics) {
           window.TGTAnalytics.track("workshop_lead_submit", null, { teamSize: size });
         }
       }).catch(function (err) {
-        msg.textContent = (err && err.message) ? err.message : "Có lỗi, bạn thử lại nhé.";
+        // Lỗi mạng của trình duyệt (ví dụ "Failed to fetch") là tiếng Anh: thay bằng câu dễ hiểu
+        msg.textContent = friendly && err && err.message
+          ? err.message
+          : "Chưa kết nối được tới máy chủ. Bạn kiểm tra mạng rồi bấm gửi lại nhé.";
       }).finally(function () {
         btn.disabled = false;
       });

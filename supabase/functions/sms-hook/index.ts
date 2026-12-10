@@ -6,6 +6,9 @@ import { normalizeVnPhoneTo84 } from "../_shared/phone.js";
 const ZALO_ZNS_URL = "https://business.openapi.zalo.me/message/template";
 const ZALO_OAUTH_URL = "https://oauth.zaloapp.com/v4/oa/access_token";
 
+// Thông báo chung cho người dùng; chi tiết kỹ thuật chỉ ghi console.error
+const GENERIC_OTP_ERROR = "Không gửi được mã OTP lúc này. Vui lòng thử lại sau ít phút.";
+
 function hookError(httpCode: number, message: string) {
   return jsonResponse({ error: { http_code: httpCode, message } }, httpCode);
 }
@@ -119,7 +122,7 @@ Deno.serve(async (req) => {
 
   if (!hookSecretRaw || !supabaseUrl || !serviceKey || !zaloAppId || !zaloSecretKey || !zaloTemplateId) {
     console.error("Missing sms-hook / Zalo ZNS environment variables");
-    return hookError(500, "Zalo ZNS chưa được cấu hình trên máy chủ.");
+    return hookError(500, GENERIC_OTP_ERROR);
   }
 
   const rawBody = await req.text();
@@ -154,12 +157,12 @@ Deno.serve(async (req) => {
 
     if (!result.json || result.json.error !== 0) {
       console.error("Zalo ZNS send error:", result.status, result.json);
-      return hookError(502, `Không gửi được OTP qua Zalo (mã ${result.json?.error ?? result.status}).`);
+      return hookError(502, GENERIC_OTP_ERROR);
     }
 
     return jsonResponse({}, 200);
   } catch (err) {
     console.error("sms-hook exception:", err);
-    return hookError(500, err instanceof Error ? err.message : "Lỗi gửi OTP Zalo.");
+    return hookError(500, GENERIC_OTP_ERROR);
   }
 });

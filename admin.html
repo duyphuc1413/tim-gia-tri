@@ -21,10 +21,6 @@
     <p class="sec-tag">Khu vực quản trị · Tìm Giá Trị</p>
     <h1 id="gateTitle">Đang kiểm tra quyền truy cập…</h1>
     <p id="gateDesc" class="intro">Chờ một chút nhé.</p>
-    <div id="gateSqlHint" class="admin-code-box" hidden>
-      <p>Nếu bạn là chủ hệ thống, chạy câu lệnh sau trong <strong>Supabase SQL Editor</strong> (sau khi đã chạy <code>0002_admin.sql</code>) rồi tải lại trang:</p>
-      <pre><code id="gateSqlCode">update public.profiles set role = 'admin' where email = 'email-cua-ban@example.com';</code></pre>
-    </div>
     <div class="admin-gate-actions">
       <a class="btn btn-primary" id="gateLoginBtn" href="account.html" hidden>Đăng nhập tài khoản →</a>
       <button type="button" class="btn btn-primary" id="gateRetryBtn" hidden>Kiểm tra lại quyền</button>
@@ -272,7 +268,7 @@
   </div>
 </div>
 
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script defer src="assets/js/config.js"></script>
 <script defer src="assets/js/billing-core.js"></script>
 <script defer src="assets/js/admin-core.js"></script>

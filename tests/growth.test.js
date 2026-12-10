@@ -81,4 +81,28 @@ describe("TimGiaTriGrowth: 2-person comparison & retention tools", () => {
     assert.equal(clean.extras.decision.question, "Đổi việc?");
     assert.equal(clean.extras.aiReport.sections.length, 1);
   });
+
+  it("matches shared values regardless of case, diacritics and extra spaces", () => {
+    assert.equal(Growth.normalizeValueKey("  Tự   Do "), "tu do");
+    assert.equal(Growth.normalizeValueKey("Đam mê"), "dam me");
+    const res = Growth.compareTwoProfiles(
+      { name: "An", ranking: ["Tự do", "GIA ĐÌNH", "Chính trực"], antis: ["Giả dối"] },
+      { name: "Bình", ranking: ["gia dinh", "tự  do", "Bình an"], antis: ["giả dối"] },
+      Core.ANTI_MAP
+    );
+    assert.equal(res.shared.length, 2);
+    assert.deepEqual(res.shared.map((s) => [s.value, s.valueB, s.rankA, s.rankB]), [
+      ["Tự do", "tự  do", 1, 2],
+      ["GIA ĐÌNH", "gia dinh", 2, 1]
+    ]);
+    assert.deepEqual(res.onlyA.map((x) => x.value), ["Chính trực"]);
+    assert.deepEqual(res.onlyB.map((x) => x.value), ["Bình an"]);
+    assert.equal(res.sharedAntis.length, 1);
+  });
+
+  it("rejects broken invite codes without throwing", () => {
+    assert.equal(Growth.decodeCompareProfile("%E0%A4%A"), null);
+    assert.equal(Growth.decodeCompareProfile("eyJ2Ijpb"), null);
+    assert.equal(Growth.decodeCompareProfile("x".repeat(2000)), null);
+  });
 });

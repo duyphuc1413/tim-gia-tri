@@ -228,3 +228,150 @@ describe("conflictQuestions & summary", () => {
     assert.equal(Core.sanitizeSavedState({ version: 2, selected: [], journeyId: "<script>" }).journeyId, "");
   });
 });
+
+describe("buildIcs: tháng ngắn không làm nhảy lịch", () => {
+  const monthly = (ics) => {
+    const lines = ics.split("\r\n");
+    const i = lines.findIndex((l) => l.startsWith("RRULE:"));
+    return { start: lines[i - 2], rule: lines[i] };
+  };
+
+  it("làm bài 31/01 thì nhắc tháng đầu là cuối tháng 2, lặp vào ngày cuối tháng", () => {
+    const ics = Core.buildIcs({ ranking: ["A"], uid: "x1", now: new Date(2027, 0, 31, 9) });
+    const m = monthly(ics);
+    assert.equal(m.start, "DTSTART:20270228T200000");
+    assert.equal(m.rule, "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=12");
+    assert.ok(ics.split("\r\n").includes("DTSTART:20280131T200000"));
+  });
+
+  it("làm bài 30/03 thì nhắc vào 30/04 (ngày cuối tháng 4)", () => {
+    const m = monthly(Core.buildIcs({ ranking: ["A"], uid: "x2", now: new Date(2027, 2, 30, 9) }));
+    assert.equal(m.start, "DTSTART:20270430T200000");
+    assert.match(m.rule, /BYMONTHDAY=-1/);
+  });
+
+  it("làm bài 29/02 năm nhuận thì nhắc năm sau vào 28/02, không phải 01/03", () => {
+    const ics = Core.buildIcs({ ranking: ["A"], uid: "x3", now: new Date(2028, 1, 29, 9) });
+    assert.ok(ics.split("\r\n").includes("DTSTART:20290228T200000"));
+    assert.equal(monthly(ics).start, "DTSTART:20280331T200000");
+  });
+
+  it("ngày 1–28 giữ luật hằng tháng bình thường", () => {
+    const m = monthly(Core.buildIcs({ ranking: ["A"], uid: "x4", now: new Date(2027, 0, 28, 9) }));
+    assert.equal(m.start, "DTSTART:20270228T200000");
+    assert.equal(m.rule, "RRULE:FREQ=MONTHLY;COUNT=12");
+  });
+
+  it("addMonthsClamped kẹp về cuối tháng", () => {
+    const d = Core.addMonthsClamped(new Date(2027, 4, 31), 1, 20);
+    assert.equal(d.getMonth(), 5);
+    assert.equal(d.getDate(), 30);
+    assert.equal(d.getHours(), 20);
+  });
+});
+
+describe("sanitizeSavedState: savedAt, rev, cycleAsked", () => {
+  it("giữ savedAt hợp lệ và rev, bỏ giá trị hỏng, bản cũ không có rev vẫn đọc được", () => {
+    const ok = Core.sanitizeSavedState({ version: 2, selected: [], savedAt: "2026-12-01T10:00:00.000Z", rev: 7.6, cycleAsked: ["a\u001fb", 3] });
+    assert.equal(ok.savedAt, "2026-12-01T10:00:00.000Z");
+    assert.equal(ok.rev, 7);
+    assert.deepEqual(ok.cycleAsked, ["a\u001fb"]);
+    const bad = Core.sanitizeSavedState({ version: 2, selected: [], savedAt: "hôm qua", rev: -2 });
+    assert.equal(bad.savedAt, null);
+    assert.equal(bad.rev, 0);
+    const old = Core.sanitizeSavedState({ version: 1, selected: ["Tự do"] });
+    assert.equal(old.rev, 0);
+    assert.deepEqual(old.cycleAsked, []);
+  });
+});
+
+describe("reviewNudge: nhắc soi lại trong trang", () => {
+  const done = new Date("2026-01-01T12:00:00Z");
+  const hist = [{ id: "j1", date: done.toISOString(), ranking: ["A", "B", "C", "D", "E", "F"], antis: [] }];
+  const after = (days) => new Date(done.getTime() + days * 86400000);
+
+  it("chưa đủ 24 giờ thì không nhắc, không có lịch sử thì không nhắc", () => {
+    assert.equal(Core.reviewNudge(hist, null, after(0.9)), null);
+    assert.equal(Core.reviewNudge([], null, after(40)), null);
+  });
+
+  it("đủ 24 giờ hiện mốc 1 kèm top 5", () => {
+    const n = Core.reviewNudge(hist, null, after(1));
+    assert.equal(n.tier, 1);
+    assert.equal(n.days, 1);
+    assert.deepEqual(n.top, ["A", "B", "C", "D", "E"]);
+  });
+
+  it("đã ẩn mốc 1 thì chờ tới 30 ngày, rồi 365 ngày", () => {
+    assert.equal(Core.reviewNudge(hist, { id: "j1", tier: 1 }, after(10)), null);
+    const n30 = Core.reviewNudge(hist, { id: "j1", tier: 1 }, after(31));
+    assert.equal(n30.tier, 2);
+    assert.equal(n30.days, 31);
+    assert.equal(Core.reviewNudge(hist, { id: "j1", tier: 2 }, after(200)), null);
+    assert.equal(Core.reviewNudge(hist, { id: "j1", tier: 2 }, after(400)).tier, 3);
+    assert.equal(Core.reviewNudge(hist, { id: "j1", tier: 3 }, after(900)), null);
+  });
+
+  it("lần làm mới hơn thì mốc đã ẩn của lần cũ không còn tác dụng", () => {
+    assert.equal(Core.reviewNudge(hist, { id: "cu", tier: 3 }, after(2)).tier, 1);
+  });
+});
+
+describe("findPreferenceCycle & applyHeadToHead", () => {
+  const h = (a, b, w) => ({ pair: [a, b], winner: w });
+
+  it("không có vòng lặp thì trả về null", () => {
+    const hist = [h("A", "B", "A"), h("B", "C", "B"), h("A", "C", "A")];
+    assert.equal(Core.findPreferenceCycle(["A", "B", "C"], hist), null);
+  });
+
+  it("phát hiện A>B, B>C, C>A và chọn cặp đang ngược thứ hạng", () => {
+    const hist = [h("A", "B", "A"), h("B", "C", "B"), h("C", "A", "C"), h("A", "D", "A"), h("B", "D", "B"), h("C", "D", "C")];
+    const r = Core.findPreferenceCycle(["A", "B", "C", "D"], hist);
+    assert.ok(r);
+    assert.deepEqual(r.cycle, ["A", "B", "C"]);
+    assert.deepEqual(r.pair, ["A", "C"]);
+    assert.equal(r.key, Core.pairKey("C", "A"));
+    assert.equal(Core.findPreferenceCycle(["A", "B", "C", "D"], hist, [r.key]), null);
+    // Giữ nguyên lựa chọn cũ rồi xếp lại: vòng vẫn còn nhưng không hỏi lại lần nữa
+    assert.equal(Core.findPreferenceCycle(["C", "A", "B", "D"], hist, [r.key]), null);
+  });
+
+  it("vòng lặp chiều ngược thì ưu tiên cặp sát nhau ở hạng cao hơn", () => {
+    const hist = [h("A", "B", "B"), h("B", "C", "C"), h("A", "C", "A")];
+    const r = Core.findPreferenceCycle(["A", "B", "C"], hist);
+    assert.deepEqual(r.pair, ["A", "B"]);
+  });
+
+  it("applyHeadToHead đưa người thắng lên ngay trên người thua", () => {
+    assert.deepEqual(Core.applyHeadToHead(["A", "B", "C", "D"], "C", "A"), ["C", "A", "B", "D"]);
+    assert.deepEqual(Core.applyHeadToHead(["A", "B", "C"], "A", "C"), ["A", "B", "C"]);
+    assert.deepEqual(Core.applyHeadToHead(["A", "B"], "X", "A"), ["A", "B"]);
+  });
+});
+
+describe("index.html: FAQ JSON-LD khớp nguyên văn phần hiển thị", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const plain = (x) => x.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+
+  it("mỗi câu hỏi hiển thị có đúng câu trả lời trong JSON-LD và ngược lại", () => {
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    const faq = ld["@graph"].find((g) => g["@type"] === "FAQPage").mainEntity;
+    const block = html.match(/<div class="faq">([\s\S]*?)<\/section>/)[1];
+    const visible = [...block.matchAll(/<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>/g)]
+      .map((m) => ({ q: plain(m[1]), a: plain(m[2]) }));
+    assert.equal(faq.length, visible.length);
+    faq.forEach((item, i) => {
+      assert.equal(item.name, visible[i].q);
+      assert.equal(item.acceptedAnswer.text, visible[i].a);
+    });
+  });
+
+  it("trang chủ chỉ nạp sẵn 4 script, supabase để pro-loader nạp sau", () => {
+    const scripts = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(scripts, ["assets/js/data.js", "assets/js/app.js", "assets/js/native-reminders.js", "assets/js/pro-loader.js"]);
+    assert.ok(!/supabase-js/.test(html));
+  });
+});

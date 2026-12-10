@@ -8,9 +8,11 @@ Frontend tĩnh của **Tìm Giá Trị** chạy trên GitHub Pages (`index.html`
 ## Bước 1 · Tạo dự án Supabase & chạy Migration CSDL
 
 1. Tạo dự án mới tại [supabase.com](https://supabase.com) (chọn region **Singapore** để tốc độ tốt tại Việt Nam).
-2. Mở **SQL Editor** → lần lượt dán và bấm **Run** 2 file (hoặc dùng CLI `supabase db push`):
+2. Mở **SQL Editor** → lần lượt dán và bấm **Run** các file theo thứ tự (hoặc dùng CLI `supabase db push`; với dự án mới có thể dán một lần [`supabase/ALL_IN_ONE.sql`](../supabase/ALL_IN_ONE.sql) — file tự sinh bằng `node supabase/build-all-in-one.mjs`):
    - [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql) — bảng `profiles`, `orders`, `journeys`, `zalo_tokens`, trigger dùng thử 3 ngày & hàm `apply_paid_order`.
    - [`supabase/migrations/0002_admin.sql`](../supabase/migrations/0002_admin.sql) — phân quyền `admin`, nhật ký `admin_audit_logs` và các RPC quản trị cho `admin.html`.
+   - [`supabase/migrations/0003_growth.sql`](../supabase/migrations/0003_growth.sql) — phễu chuyển đổi ẩn danh và đăng ký workshop.
+   - [`supabase/migrations/0004_hardening.sql`](../supabase/migrations/0004_hardening.sql) — gia cố bảo mật: chống lấy lại dùng thử, giới hạn lượt AI, chỉ bán gói tháng/năm, giữ lịch sử đơn khi xóa tài khoản, tự hết hạn đơn treo.
 3. Sau khi bạn đăng ký tài khoản của chính mình tại `account.html`, chạy lệnh sau trong **SQL Editor** để cấp quyền quản trị vào `admin.html`:
    ```sql
    update public.profiles set role = 'admin' where email = 'email-cua-ban@example.com';
@@ -88,6 +90,9 @@ supabase secrets set \
   RESEND_API_KEY="re_..." \
   REMINDER_FROM_EMAIL="Tìm Giá Trị <nhacnho@domain-cua-ban.vn>" \
   CRON_SECRET="$(openssl rand -hex 24)"
+
+# Chỉ khi cần gọi Edge Functions từ http://localhost khi phát triển (mặc định tắt):
+# supabase secrets set ALLOW_LOCALHOST=1
 
 supabase functions deploy create-payment
 supabase functions deploy delete-account

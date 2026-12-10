@@ -53,18 +53,30 @@
     track: track
   };
 
-  // Tự ghi nhận lượt xem trang và tiến độ bước hành trình
+  // Tự ghi nhận lượt xem trang và tiến độ bước hành trình.
+  // File này có thể được nạp muộn (pro-loader): đọc bước hiện tại ngay khi nạp và nghe thêm sự kiện "tgt:step".
+  var STEP_EVENTS = { 1: "step_1_start", 3: "step_3_filter", 5: "step_5_rank", 8: "step_8_result" };
+  function onStep(step) {
+    var n = Number(step);
+    if (STEP_EVENTS[n]) track(STEP_EVENTS[n], n, {}, { once: true });
+  }
+
+  var hooked = false;
   function hookApp() {
+    if (hooked) return;
+    hooked = true;
     track("page_view", null, { path: window.location.pathname.slice(0, 80) }, { once: true });
 
+    window.addEventListener("tgt:step", function (e) {
+      onStep(e && e.detail ? e.detail.step : null);
+    });
+
     var App = window.TimGiaTriApp;
+    if (App && typeof App.getStep === "function") {
+      try { onStep(App.getStep()); } catch (e) {}
+    }
     if (App && typeof App.onStepChange === "function") {
-      App.onStepChange(function (step) {
-        if (step === 1) track("step_1_start", 1, {}, { once: true });
-        else if (step === 3) track("step_3_filter", 3, {}, { once: true });
-        else if (step === 5) track("step_5_rank", 5, {}, { once: true });
-        else if (step === 8) track("step_8_result", 8, {}, { once: true });
-      });
+      App.onStepChange(onStep);
     }
   }
 

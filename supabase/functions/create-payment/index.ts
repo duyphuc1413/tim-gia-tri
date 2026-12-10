@@ -56,6 +56,28 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Gói dịch vụ không hợp lệ (chọn monthly hoặc yearly)." }, 400, cors);
   }
 
+  const adminClient = createClient(supabaseUrl, serviceKey);
+
+  // Chống spam tạo link: tối đa 5 đơn đang chờ trong 10 phút cho mỗi tài khoản
+  const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const { count: recentPending, error: countErr } = await adminClient
+    .from("orders")
+    .select("order_code", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("status", "pending")
+    .gte("created_at", tenMinAgo);
+  if (countErr) {
+    console.error("Count pending orders error:", countErr);
+    return jsonResponse({ error: "Hệ thống đang bận, bạn thử lại sau ít phút nhé." }, 503, cors);
+  }
+  if ((recentPending ?? 0) >= 5) {
+    return jsonResponse(
+      { error: "Bạn vừa tạo khá nhiều đơn thanh toán. Vui lòng đợi khoảng 10 phút rồi thử lại nhé." },
+      429,
+      cors
+    );
+  }
+
   const orderCode = generateOrderCode();
   const returnUrl = `${siteUrl}/account.html?payment=success&order=${orderCode}`;
   const cancelUrl = `${siteUrl}/account.html?payment=cancel&order=${orderCode}`;
@@ -112,7 +134,6 @@ Deno.serve(async (req) => {
     );
   }
 
-  const adminClient = createClient(supabaseUrl, serviceKey);
   const { error: insertErr } = await adminClient.from("orders").insert({
     order_code: orderCode,
     user_id: user.id,

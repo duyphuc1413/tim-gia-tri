@@ -111,7 +111,7 @@ describe("Billing core & entitlement calculations", () => {
     assert.equal(Billing.yearlySavingsPercent(), 33);
   });
 
-  it("computes trial, paid, lifetime, expired, and anonymous states accurately", () => {
+  it("computes trial, paid, expired, and anonymous states accurately", () => {
     const now = new Date("2026-11-24T00:00:00Z");
 
     const anon = Billing.computeEntitlement(null, now);
@@ -132,17 +132,19 @@ describe("Billing core & entitlement calculations", () => {
     );
     assert.equal(paid.status, "paid");
     assert.equal(paid.isPro, true);
-    assert.equal(paid.isLifetime, false);
     assert.equal(paid.daysLeft, 30);
 
-    const lifetime = Billing.computeEntitlement(
+    assert.equal(paid.label, "Pro · còn 30 ngày");
+    assert.equal("isLifetime" in paid, false);
+
+    // Hạn rất xa (đơn trọn đời cũ) vẫn chỉ là "paid" bình thường, không còn nhãn Trọn đời
+    const farFuture = Billing.computeEntitlement(
       { trial_ends_at: "2026-11-26T00:00:00Z", paid_until: "2126-11-24T00:00:00Z" },
       now
     );
-    assert.equal(lifetime.status, "paid");
-    assert.equal(lifetime.isPro, true);
-    assert.equal(lifetime.isLifetime, true);
-    assert.equal(lifetime.label, "Pro Trọn đời");
+    assert.equal(farFuture.status, "paid");
+    assert.equal(farFuture.isPro, true);
+    assert.equal(/Trọn đời/.test(farFuture.label), false);
 
     const expired = Billing.computeEntitlement(
       { trial_ends_at: "2026-11-20T00:00:00Z", paid_until: "2026-11-23T00:00:00Z" },
@@ -173,5 +175,83 @@ describe("Billing core & entitlement calculations", () => {
     assert.equal(clean.extras.goals.length, 1);
     assert.equal(clean.extras.goals[0].domain, "health");
     assert.equal(clean.extras.goals[0].be, "Người khỏe mạnh");
+  });
+});
+
+describe("Billing core: nav badge, orders, cloud sync helpers", () => {
+  const now = new Date("2026-11-24T00:00:00Z");
+
+  it("builds nav badge texts", () => {
+    assert.deepEqual(Billing.navBadge(false, null, null, now), { text: "Gói Pro", status: "" });
+    assert.equal(Billing.navBadge(true, null, null, now).text, "Đăng nhập · Pro");
+    const user = { id: "u1" };
+    const trial3 = Billing.computeEntitlement({ trial_ends_at: "2026-11-26T12:00:00Z" }, now);
+    assert.equal(Billing.navBadge(true, user, trial3, now).text, "Dùng thử (3 ngày)");
+    const trialLast = Billing.computeEntitlement({ trial_ends_at: "2026-11-24T05:30:00Z" }, now);
+    assert.deepEqual(Billing.navBadge(true, user, trialLast, now), { text: "Còn 6 giờ · Gia hạn", status: "urgent" });
+    const paidSoon = Billing.computeEntitlement({ paid_until: "2026-11-29T00:00:00Z" }, now);
+    assert.deepEqual(Billing.navBadge(true, user, paidSoon, now), { text: "Còn 5 ngày · Gia hạn", status: "urgent" });
+    const paidLong = Billing.computeEntitlement({ paid_until: "2027-11-29T00:00:00Z" }, now);
+    assert.equal(Billing.navBadge(true, user, paidLong, now).status, "pro");
+    const expired = Billing.computeEntitlement({ trial_ends_at: "2026-11-20T00:00:00Z" }, now);
+    assert.deepEqual(Billing.navBadge(true, user, expired, now), { text: "Gia hạn Pro", status: "expired" });
+  });
+
+  it("labels orders, including stale pending and legacy lifetime", () => {
+    const fresh = Billing.describeOrder({
+      plan: "yearly", status: "pending", created_at: "2026-11-23T23:50:00Z", checkout_url: "https://pay.payos.vn/web/abc"
+    }, now);
+    assert.equal(fresh.planLabel, "Gói Năm");
+    assert.equal(fresh.statusLabel, "Chờ thanh toán");
+    assert.equal(fresh.canResume, true);
+
+    const stale = Billing.describeOrder({
+      plan: "monthly", status: "pending", created_at: "2026-11-23T23:40:00Z", checkout_url: "https://pay.payos.vn/web/abc"
+    }, now);
+    assert.equal(stale.statusLabel, "Hết hạn");
+    assert.equal(stale.statusKey, "expired");
+    assert.equal(stale.canResume, false);
+
+    const unsafe = Billing.describeOrder({
+      plan: "monthly", status: "pending", created_at: "2026-11-23T23:59:00Z", checkout_url: "javascript:alert(1)"
+    }, now);
+    assert.equal(unsafe.canResume, false);
+
+    assert.equal(Billing.describeOrder({ plan: "monthly", status: "expired" }, now).statusLabel, "Hết hạn");
+    assert.equal(Billing.describeOrder({ plan: "monthly", status: "cancelled" }, now).statusLabel, "Đã hủy");
+    assert.equal(Billing.describeOrder({ plan: "lifetime", status: "paid" }, now).planLabel, "Gói Trọn đời (cũ)");
+    assert.equal(Billing.describeOrder({ plan: "monthly", status: "paid" }, now).statusLabel, "Đã thanh toán");
+  });
+
+  it("compares cloud version against last sync", () => {
+    assert.equal(Billing.compareCloudVersion("2026-11-24T00:00:05Z", "2026-11-24T00:00:00Z"), "cloud-newer");
+    assert.equal(Billing.compareCloudVersion("2026-11-24T00:00:00.400Z", "2026-11-24T00:00:00Z"), "same");
+    assert.equal(Billing.compareCloudVersion("2026-11-23T00:00:00Z", "2026-11-24T00:00:00Z"), "same");
+    assert.equal(Billing.compareCloudVersion(null, "2026-11-24T00:00:00Z"), "unknown");
+    assert.equal(Billing.compareCloudVersion("2026-11-24T00:00:00Z", ""), "unknown");
+  });
+
+  it("decides local journey ownership", () => {
+    assert.equal(Billing.localOwnership(null, null, true), "empty");
+    assert.equal(Billing.localOwnership("", "u1", true), "claim");
+    assert.equal(Billing.localOwnership("u1", "u1", true), "mine");
+    assert.equal(Billing.localOwnership("u1", "u2", true), "foreign");
+    assert.equal(Billing.localOwnership("u1", "u2", false), "claim");
+  });
+
+  it("handles a light cross-tab sync lock", () => {
+    const t = now.getTime();
+    assert.equal(Billing.canTakeSyncLock("", "tabA", now), true);
+    assert.equal(Billing.canTakeSyncLock((t - 2000) + "|tabB", "tabA", now), false);
+    assert.equal(Billing.canTakeSyncLock((t - 2000) + "|tabA", "tabA", now), true);
+    assert.equal(Billing.canTakeSyncLock((t - 60000) + "|tabB", "tabA", now), true);
+  });
+
+  it("formats day/month and keeps entitlement key stable", () => {
+    assert.equal(Billing.formatDayMonth(new Date(2026, 0, 5)), "05/01");
+    const a = Billing.computeEntitlement({ paid_until: "2027-01-01T00:00:00Z" }, now);
+    const b = Billing.computeEntitlement({ paid_until: "2027-01-01T00:00:00Z" }, now);
+    assert.equal(Billing.entitlementKey(a), Billing.entitlementKey(b));
+    assert.notEqual(Billing.entitlementKey(a), Billing.entitlementKey(Billing.computeEntitlement(null, now)));
   });
 });

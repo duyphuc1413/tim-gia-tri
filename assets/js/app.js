@@ -28,17 +28,28 @@
     ranking: [],
     verify: {},
     definitions: {},
-    extras: {}
+    extras: {},
+    rev: 0,
+    cycleAsked: []
   };
 
   var antiSkipArmed = false;
   var verifyWarned = false;
   var isRestarting = false;
+  var tabConflict = false; // tab khác vừa ghi đè bản lưu: tạm ngưng tự lưu
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var saveTimer = null;
   var saveListeners = [];
   var stepListeners = [];
 
   var $ = function (id) { return document.getElementById(id); };
+
+  /* Sự kiện cho các script nạp sau (pro-loader, pro.js…) */
+  function emit(name, detail) {
+    try {
+      window.dispatchEvent(new CustomEvent(name, { detail: detail }));
+    } catch (e) {}
+  }
   var panels = document.querySelectorAll(".wiz-panel");
   var expAreas = document.querySelectorAll("[data-exp]");
 
@@ -162,6 +173,8 @@
       state.scores = {};
       state.ranking = [];
       state.pairsSig = "";
+      state.cycleAsked = [];
+      state.verify = {}; // bảng xếp hạng đổi thì câu trả lời kiểm chứng cũ không còn đúng
       verifyWarned = false;
     }
   }
@@ -199,7 +212,8 @@
     var btn = el("button", {
       type: "button",
       className: "wiz-dot",
-      id: "wizDot" + stepNum
+      id: "wizDot" + stepNum,
+      "aria-label": "Bước " + stepNum + "/" + Core.STEP_NAMES.length + ": " + name
     }, stepNum + ". " + name);
     btn.addEventListener("click", function () {
       if (stepNum === state.step) return;
@@ -243,7 +257,7 @@
     $("wizBack").disabled = state.step === 1;
     $("wizNext").textContent = state.step === 7
       ? "Xem bản đồ giá trị →"
-      : (state.step === 8 ? "Làm lại từ đầu ↺" : "Tiếp tục →");
+      : (state.step === 8 ? "Lưu bản tổng kết ↓" : "Tiếp tục →");
   }
 
   function showStep(n, opts) {
@@ -275,7 +289,7 @@
     if (n === 6) renderVerify();
     if (n === 7) renderDefine();
     if (n === 8) {
-      recordHistory();
+      recordHistory(!!options.noFocus);
       renderResult();
     }
 
@@ -285,11 +299,22 @@
     stepListeners.forEach(function (fn) {
       try { fn(n); } catch (e) {}
     });
+    emit("tgt:step", { step: n });
+
+    // Người dùng tự đổi bước: đưa focus bàn phím vào tiêu đề bước mới (không làm khi khôi phục)
+    if (!options.noFocus) {
+      var panel = document.querySelector('.wiz-panel[data-panel="' + n + '"]');
+      var title = panel && panel.querySelector("h3");
+      if (title) {
+        title.setAttribute("tabindex", "-1");
+        try { title.focus({ preventScroll: true }); } catch (e) { title.focus(); }
+      }
+    }
 
     if (!options.noScroll) {
       var wizEl = $("wizard");
       if (wizEl && typeof wizEl.scrollIntoView === "function") {
-        wizEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        wizEl.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       }
     }
   }
@@ -585,6 +610,7 @@
     state.pairHistory = [];
     state.pairsSig = Core.valuesSignature(vals);
     state.ranking = [];
+    state.cycleAsked = [];
     verifyWarned = false;
   }
 
@@ -614,10 +640,17 @@
     renderDuel(false);
   }
 
+  function focusInDuel() {
+    var zone = $("duelZone");
+    var active = document.activeElement;
+    return !!(zone && active && active !== document.body && zone.contains(active));
+  }
+
   function chooseDuelWinner(winner, fromKeyboard) {
     if (state.pairIdx >= state.pairs.length) return;
     var pair = state.pairs[state.pairIdx];
     if (winner !== pair[0] && winner !== pair[1]) return;
+    var keepFocus = fromKeyboard || focusInDuel();
 
     state.scores[winner] = (state.scores[winner] || 0) + 1;
     state.pairHistory.push({ pair: [pair[0], pair[1]], winner: winner });
@@ -628,24 +661,26 @@
       state.ranking = Core.computeRanking(livedValues(), state.scores, state.pairHistory);
       verifyWarned = false;
       saveProgress();
-      renderDuelComplete();
+      renderDuelComplete(keepFocus);
     } else {
       saveProgress();
-      renderDuel(fromKeyboard);
+      renderDuel(keepFocus);
     }
   }
 
-  function undoDuelStep() {
+  function undoDuelStep(fromKeyboard) {
     if (!state.pairHistory.length || state.pairIdx <= 0) return;
+    var keepFocus = fromKeyboard === true || focusInDuel();
     var last = state.pairHistory.pop();
     state.pairIdx--;
     if (last && typeof state.scores[last.winner] === "number" && state.scores[last.winner] > 0) {
       state.scores[last.winner]--;
     }
     state.ranking = [];
+    state.cycleAsked = []; // xếp lại thì cho hỏi lại vòng lặp nếu vẫn còn
     setMsg("");
     saveProgress();
-    renderDuel(false);
+    renderDuel(keepFocus);
   }
 
   function renderDuel(focusFirstOption) {
@@ -669,7 +704,7 @@
         className: "btn-link",
         id: "duelUndo"
       }, "← Chọn lại cặp trước");
-      undoBtn.addEventListener("click", undoDuelStep);
+      undoBtn.addEventListener("click", function () { undoDuelStep(false); });
       metaRow.appendChild(undoBtn);
     }
     wrap.appendChild(metaRow);
@@ -719,12 +754,13 @@
     }
   }
 
-  function renderDuelComplete() {
+  function renderDuelComplete(focusAfter) {
     var zone = $("duelZone");
     zone.textContent = "";
     var wrap = el("div", { className: "duel-wrap" });
 
-    wrap.appendChild(el("p", { className: "duel-count" }, "Hoàn thành " + state.pairs.length + " / " + state.pairs.length + " cặp"));
+    var doneLine = el("p", { className: "duel-count", tabindex: "-1" }, "Hoàn thành " + state.pairs.length + " / " + state.pairs.length + " cặp");
+    wrap.appendChild(doneLine);
     wrap.appendChild(el("p", { className: "duel-q" },
       "Xếp xong rồi. Bấm “Tiếp tục” để kiểm chứng bảng xếp hạng này."));
 
@@ -737,6 +773,19 @@
     });
     wrap.appendChild(ol);
 
+    var cycleBox = renderCycleQuestion();
+    if (cycleBox) wrap.appendChild(cycleBox);
+
+    var tools = el("div", { className: "duel-done-tools" });
+    if (state.pairHistory.length) {
+      var undoLast = el("button", {
+        type: "button",
+        className: "btn btn-ghost btn-small duel-redo",
+        id: "duelUndoLast"
+      }, "← Chọn lại cặp cuối");
+      undoLast.addEventListener("click", function () { undoDuelStep(true); });
+      tools.appendChild(undoLast);
+    }
     var redo = el("button", {
       type: "button",
       className: "btn btn-ghost btn-small duel-redo"
@@ -746,15 +795,88 @@
       saveProgress();
       renderDuel(true);
     });
-    wrap.appendChild(redo);
+    tools.appendChild(redo);
+    wrap.appendChild(tools);
+    wrap.appendChild(el("p", { className: "duel-note" }, "Phím tắt: Backspace để chọn lại cặp cuối."));
     zone.appendChild(wrap);
+
+    if (focusAfter) {
+      var target = zone.querySelector(".cycle-ask button") || doneLine;
+      try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+    }
+  }
+
+  /* Vòng lặp ưu tiên (A>B, B>C, C>A): hỏi lại đúng một cặp mập mờ nhất */
+  function renderCycleQuestion() {
+    if (!state.ranking.length) return null;
+    var found = Core.findPreferenceCycle(state.ranking, state.pairHistory, state.cycleAsked);
+    if (!found) return null;
+    var hi = found.pair[0];
+    var lo = found.pair[1];
+    var c = found.cycle;
+
+    var box = el("div", { className: "tip-box cycle-ask", role: "group", "aria-label": "Câu hỏi phân định" });
+    box.appendChild(el("strong", null, "Có một chỗ bạn chọn vòng tròn"));
+    box.appendChild(el("p", null,
+      "Giữa “" + c[0] + "”, “" + c[1] + "” và “" + c[2] + "”, mỗi giá trị đều thắng một giá trị và thua một giá trị, nên thứ tự ba giá trị này chưa rõ. Hỏi lại một lần thôi, vẫn theo trực giác: nếu chỉ được một, bạn chọn…"));
+    var row = el("div", { className: "cycle-ask-btns" });
+    [hi, lo].forEach(function (v) {
+      var other = v === hi ? lo : hi;
+      var b = el("button", { type: "button", className: "btn btn-ghost btn-small", "aria-label": "Chọn " + v + " thay vì " + other }, v);
+      b.addEventListener("click", function () { resolveCycle(found, v, other); });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    return box;
+  }
+
+  function resolveCycle(found, winner, loser) {
+    // Ghi nhận câu trả lời mới cho đúng cặp đó (không thêm cặp mới)
+    for (var i = state.pairHistory.length - 1; i >= 0; i--) {
+      var h = state.pairHistory[i];
+      if (Core.pairKey(h.pair[0], h.pair[1]) === found.key) {
+        if (h.winner !== winner) {
+          if (typeof state.scores[h.winner] === "number" && state.scores[h.winner] > 0) state.scores[h.winner]--;
+          state.scores[winner] = (state.scores[winner] || 0) + 1;
+          h.winner = winner;
+        }
+        break;
+      }
+    }
+    state.ranking = Core.applyHeadToHead(state.ranking, winner, loser);
+    if (state.cycleAsked.indexOf(found.key) < 0) state.cycleAsked.push(found.key);
+    setMsg("Đã cập nhật: “" + winner + "” đứng trên “" + loser + "”.", true);
+    saveProgress();
+    renderDuelComplete(true);
+  }
+
+  function shortcutsAllowed(e) {
+    var t = document.activeElement;
+    var wiz = $("wizard");
+    if (t && t !== document.body && !(wiz && wiz.contains(t))) return false;
+    var target = e.target && e.target.nodeType === 1 ? e.target : t;
+    if (target && target !== document.body) {
+      var tag = target.tagName ? target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable) return false;
+      if (target.closest && target.closest("dialog, [role='dialog'], [role='alertdialog'], [aria-modal='true']")) return false;
+    }
+    if (document.querySelector("dialog[open]")) return false;
+    return true;
   }
 
   document.addEventListener("keydown", function (e) {
-    if (state.step !== 5 || state.pairIdx >= state.pairs.length) return;
-    var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
-    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (state.step !== 5 || !state.pairs.length) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!shortcutsAllowed(e)) return;
+
+    if (state.pairIdx >= state.pairs.length) {
+      // Đã xếp xong: Backspace để chọn lại cặp cuối
+      if (e.key === "Backspace" && state.pairHistory.length > 0) {
+        e.preventDefault();
+        undoDuelStep(true);
+      }
+      return;
+    }
 
     var pair = state.pairs[state.pairIdx];
     if (!pair) return;
@@ -767,7 +889,7 @@
       chooseDuelWinner(pair[1], true);
     } else if ((e.key === "Backspace" || e.key === "z" || e.key === "Z") && state.pairHistory.length > 0) {
       e.preventDefault();
-      undoDuelStep();
+      undoDuelStep(true);
     }
   });
 
@@ -911,12 +1033,18 @@
     try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(Core.sanitizeHistory(list))); } catch (e) {}
   }
 
-  function recordHistory() {
+  function recordHistory(keepDate) {
     var rank = currentRanking();
     if (!rank.length) return;
-    saveHistory(Core.upsertHistory(loadHistory(), {
+    var list = loadHistory();
+    var date = new Date().toISOString();
+    if (keepDate) {
+      // Chỉ mở lại trang ở Bước 8: giữ ngày làm xong cũ để nhắc soi lại tính đúng
+      list.forEach(function (h) { if (h.id === state.journeyId) date = h.date; });
+    }
+    saveHistory(Core.upsertHistory(list, {
       id: state.journeyId,
-      date: new Date().toISOString(),
+      date: date,
       ranking: rank.slice(0, 8),
       antis: state.antis.slice()
     }));
@@ -1054,7 +1182,7 @@
       zone.appendChild(expDetails);
     }
 
-    var actions = el("div", { className: "result-actions" });
+    var actions = el("div", { className: "result-actions", id: "resultActions" });
 
     var copyBtn = el("button", { type: "button", className: "btn btn-primary btn-small" }, "Sao chép bản tổng kết");
     var okSpan = el("span", { className: "copy-ok", id: "copyOk", role: "status", "aria-live": "polite" });
@@ -1071,7 +1199,7 @@
       }
     });
 
-    var dlBtn = el("button", { type: "button", className: "btn btn-accent btn-small" }, "Tải về (.txt)");
+    var dlBtn = el("button", { type: "button", className: "btn btn-accent btn-small", id: "resultDownload" }, "Tải về (.txt)");
     dlBtn.addEventListener("click", function () {
       // UTF-8 BOM ensures Vietnamese characters display cleanly in Windows Notepad as well as modern editors
       var blob = new Blob(["\uFEFF" + buildCurrentSummaryText()], { type: "text/plain;charset=utf-8" });
@@ -1113,6 +1241,13 @@
     actions.appendChild(printBtn);
     actions.appendChild(okSpan);
     zone.appendChild(actions);
+
+    var again = el("div", { className: "result-restart" });
+    var againBtn = el("button", { type: "button", className: "btn-link" }, "Làm lại từ đầu ↺");
+    againBtn.addEventListener("click", confirmRestart);
+    again.appendChild(document.createTextNode("Muốn làm một lần mới? "));
+    again.appendChild(againBtn);
+    zone.appendChild(again);
   }
 
   function fallbackCopy(text) {
@@ -1158,7 +1293,9 @@
       ranking: state.ranking,
       verify: state.verify,
       definitions: state.definitions,
-      extras: state.extras || {}
+      extras: state.extras || {},
+      rev: state.rev,
+      cycleAsked: state.cycleAsked
     };
   }
 
@@ -1168,6 +1305,12 @@
       clearTimeout(saveTimer);
       saveTimer = null;
     }
+    if (tabConflict) {
+      showTabConflict();
+      if (manual) setMsg("Chưa lưu: bài đang được sửa ở tab khác. Chọn tải bản mới nhất hoặc giữ bản ở tab này ở khung phía trên.");
+      return;
+    }
+    state.rev = (state.rev || 0) + 1;
     var snapshot = buildSaveData();
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
@@ -1216,6 +1359,8 @@
     state.definitions = d.definitions;
     state.extras = d.extras && typeof d.extras === "object" ? d.extras : {};
     state.maxStepReached = d.maxStepReached;
+    state.rev = d.rev || 0;
+    state.cycleAsked = Array.isArray(d.cycleAsked) ? d.cycleAsked.slice() : [];
 
     d.customValues.forEach(function (v) {
       if (!findChipByValue(bank, v)) makeChip(v, bank, false);
@@ -1328,13 +1473,22 @@
       isRestarting = true;
       if (saveTimer) clearTimeout(saveTimer);
       try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      emit("tgt:journey-reset", { reason: "restart", journeyId: null });
       location.reload();
     }
   }
 
   $("wizNext").addEventListener("click", function () {
     if (state.step === 8) {
-      confirmRestart();
+      var actionsEl = $("resultActions");
+      var dl = $("resultDownload");
+      if (actionsEl && typeof actionsEl.scrollIntoView === "function") {
+        actionsEl.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      }
+      if (dl) {
+        try { dl.focus({ preventScroll: true }); } catch (e) { dl.focus(); }
+      }
+      setMsg("Tải về, sao chép hoặc in bản tổng kết ở ngay đây để giữ lâu dài.", true);
       return;
     }
     var err = validateStep(state.step, false);
@@ -1391,6 +1545,7 @@
           isRestarting = true;
           if (saveTimer) clearTimeout(saveTimer);
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+          emit("tgt:journey-reset", { reason: "import", journeyId: clean.journeyId || null });
           location.reload();
         } catch (e) {
           isRestarting = false;
@@ -1400,13 +1555,168 @@
       reader.readAsText(f);
     });
   }
-  window.addEventListener("beforeunload", function () {
+  /* Lưu nốt phần đang gõ khi rời trang. iOS Safari hay bỏ qua beforeunload nên nghe thêm pagehide và visibilitychange. */
+  function flushPendingSave() {
     if (saveTimer) saveProgress(false, true);
+  }
+  window.addEventListener("beforeunload", flushPendingSave);
+  window.addEventListener("pagehide", flushPendingSave);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushPendingSave();
   });
+
+  /* ---------- Hai tab cùng mở: không để tab này ghi đè bài của tab kia ---------- */
+  function showTabConflict() {
+    var banner = $("tabConflictBanner");
+    if (!banner || !banner.hidden) return;
+    banner.textContent = "";
+    banner.appendChild(el("span", null, "Bài đang được sửa ở tab khác. Tab này tạm ngưng tự lưu để không ghi đè lên đó."));
+    var btns = el("span", { className: "tab-conflict-btns" });
+    var loadBtn = el("button", { type: "button", className: "btn btn-primary btn-small" }, "Tải bản mới nhất");
+    loadBtn.addEventListener("click", function () {
+      var latest = loadSaved();
+      tabConflict = false;
+      banner.hidden = true;
+      if (latest) {
+        var changedJourney = latest.journeyId && latest.journeyId !== state.journeyId;
+        applyLoaded(latest, { noScroll: true, skipWrite: true }); // không ghi lại, để tab kia khỏi báo xung đột ngược
+        if (changedJourney) emit("tgt:journey-reset", { reason: "load", journeyId: state.journeyId });
+        setMsg("Đã tải bản mới nhất từ tab kia.", true);
+      } else {
+        // Tab kia đã bắt đầu lại từ đầu
+        isRestarting = true;
+        location.reload();
+      }
+    });
+    var keepBtn = el("button", { type: "button", className: "btn btn-ghost btn-small" }, "Giữ bản ở tab này");
+    keepBtn.addEventListener("click", function () {
+      tabConflict = false;
+      banner.hidden = true;
+      saveProgress(true, false);
+    });
+    btns.appendChild(loadBtn);
+    btns.appendChild(keepBtn);
+    banner.appendChild(btns);
+    banner.hidden = false;
+    var status = $("saveStatus");
+    if (status) status.textContent = "Tạm ngưng tự lưu: bài đang được sửa ở tab khác.";
+  }
+
+  window.addEventListener("storage", function (e) {
+    if (e.key !== STORAGE_KEY) return;
+    try { if (e.storageArea && e.storageArea !== window.localStorage) return; } catch (err) {}
+    if (isRestarting) return;
+    var incoming = null;
+    try { incoming = e.newValue ? JSON.parse(e.newValue) : null; } catch (err) {}
+    // Cùng bài, cùng số lần lưu với tab này: không có gì mới
+    if (incoming && incoming.journeyId === state.journeyId && incoming.rev === state.rev) return;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    tabConflict = true;
+    showTabConflict();
+  });
+
+  /* Thay toàn bộ bài đang mở bằng một bản đã sanitize (đám mây, tab khác…) */
+  function removeCustomChips(listEl, builtIns) {
+    listEl.querySelectorAll(".chip").forEach(function (c) {
+      if (builtIns.indexOf(c.dataset.value) < 0 && c.parentNode) c.parentNode.removeChild(c);
+    });
+  }
+
+  function applyLoaded(clean, opts) {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    // Dọn dấu vết của bài trước: chip tự thêm, cờ cảnh báo, ô tìm kiếm
+    removeCustomChips(bank, Core.VALUES);
+    removeCustomChips(antiBank, Core.ANTIS);
+    antiSkipArmed = false;
+    verifyWarned = false;
+    var search = $("bankSearch");
+    if (search && search.value) {
+      search.value = "";
+      search.dispatchEvent(new Event("input"));
+    }
+    expAreas.forEach(function (ta) { ta.value = ""; });
+    if (!clean.journeyId) clean.journeyId = newJourneyId();
+    restoreSaved(clean);
+    if (!(opts && opts.skipWrite)) {
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSaveData())); } catch (e) {}
+    }
+    showStep(clean.step, {
+      noScroll: opts && opts.noScroll !== undefined ? opts.noScroll : true,
+      noFocus: true,
+      skipSave: true
+    });
+    renderReviewNudge();
+  }
+
+  /* ---------- Nhắc soi lại ngay trong trang (không cần tài khoản) ---------- */
+  var NUDGE_KEY = "tim-gia-tri-review-nudge";
+
+  function readNudgeSeen() {
+    try { return JSON.parse(window.localStorage.getItem(NUDGE_KEY) || "null"); } catch (e) { return null; }
+  }
+
+  function markNudgeSeen(id, tier) {
+    try { window.localStorage.setItem(NUDGE_KEY, JSON.stringify({ id: id, tier: tier })); } catch (e) {}
+  }
+
+  function renderReviewNudge() {
+    var box = $("reviewNudge");
+    if (!box) return;
+    box.textContent = "";
+    var nudge = Core.reviewNudge(loadHistory(), readNudgeSeen(), new Date());
+    if (!nudge || !nudge.top.length) {
+      box.hidden = true;
+      return;
+    }
+    box.appendChild(el("p", { className: "review-nudge-text" },
+      "Đã " + nudge.days + " ngày kể từ lần soi trước. Dành 5 phút đọc lại top 5?"));
+    var list = el("ol", { className: "review-nudge-list", id: "reviewNudgeList" });
+    list.hidden = true;
+    nudge.top.forEach(function (v) { list.appendChild(el("li", null, v)); });
+    var btns = el("div", { className: "review-nudge-btns" });
+    var viewBtn = el("button", {
+      type: "button",
+      className: "btn btn-primary btn-small",
+      "aria-expanded": "false",
+      "aria-controls": "reviewNudgeList"
+    }, "Xem nhanh top 5");
+    viewBtn.addEventListener("click", function () {
+      var open = list.hidden;
+      list.hidden = !open;
+      viewBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      viewBtn.textContent = open ? "Thu gọn" : "Xem nhanh top 5";
+      if (open) {
+        markNudgeSeen(nudge.id, nudge.tier);
+        if (window.TGTAnalytics && typeof window.TGTAnalytics.track === "function") {
+          window.TGTAnalytics.track("review_nudge_open", null, { tier: nudge.tier });
+        }
+      }
+    });
+    var hideBtn = el("button", { type: "button", className: "btn btn-ghost btn-small" }, "Ẩn");
+    hideBtn.addEventListener("click", function () {
+      markNudgeSeen(nudge.id, nudge.tier);
+      box.hidden = true;
+    });
+    btns.appendChild(viewBtn);
+    btns.appendChild(hideBtn);
+    box.appendChild(btns);
+    box.appendChild(list);
+    box.appendChild(el("p", { className: "review-nudge-q" },
+      "Đọc chậm từng dòng rồi tự hỏi: tuần qua mình sống đúng giá trị nào, trượt ở đâu?"));
+    box.hidden = false;
+  }
 
   /* ---------- Public API for Pro / Cloud sync ---------- */
   window.TimGiaTriApp = {
     getState: function () { return buildSaveData(); },
+    /* Xoá bài trên máy (không hỏi) rồi tải lại; chặn mọi lần lưu đang chờ ghi bài cũ trở lại. */
+    clearLocal: function () {
+      isRestarting = true;
+      if (saveTimer) clearTimeout(saveTimer);
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      emit("tgt:journey-reset", { reason: "restart", journeyId: null });
+      location.reload();
+    },
     getStep: function () { return state.step; },
     getRanking: function () { return currentRanking(); },
     getExperiences: function () { return getExperiences(); },
@@ -1418,13 +1728,8 @@
     loadState: function (raw, opts) {
       var clean = Core.sanitizeSavedState(raw);
       if (!clean) return false;
-      expAreas.forEach(function (ta) { ta.value = ""; });
-      restoreSaved(clean);
-      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSaveData())); } catch (e) {}
-      showStep(clean.step, {
-        noScroll: opts && opts.noScroll !== undefined ? opts.noScroll : true,
-        skipSave: true
-      });
+      applyLoaded(clean, opts);
+      emit("tgt:journey-reset", { reason: "load", journeyId: state.journeyId });
       return true;
     },
     onSave: function (fn) {
@@ -1440,9 +1745,10 @@
   (function initRestore() {
     var saved = loadSaved();
     if (saved && restoreSaved(saved)) {
-      showStep(saved.step, { noScroll: true, skipSave: true });
-      return;
+      showStep(saved.step, { noScroll: true, noFocus: true, skipSave: true });
+    } else {
+      showStep(1, { noScroll: true, noFocus: true, skipSave: true });
     }
-    showStep(1, { noScroll: true, skipSave: true });
+    renderReviewNudge();
   })();
 })();
